@@ -144,3 +144,14 @@ Integer matrices acting on the algebraic state vector `v = [p^2, q^2, a]^T`.
 ### `Lambda` — divergence lattice
 - **Definition:** the integer lattice `Z-span{ M_m * (R_m * e_m) }` containing the exact
   multi-swap leaf difference (T17).
+
+### `Q(u)`, `<u, w>` — the form preserved by A, B, C
+- **Definition:** `Q(u) = u[0]u[1] - u[2]^2`; `<u, w> = (u[0]w[1] + u[1]w[0])/2 - u[2]w[2]`. Every state vector has `Q(v) = 0`.
+- **Length:** for `Q(u) < 0`, `|u| = sqrt(-Q(u))`.
+
+### `R_a`, `R_b` — branch reflections
+- **Definition:** `R_e(u) = u + 2<u, e> e` for `e = e_a` or `e_b`; as matrices `R_a = [[1,0,0],[16,1,-8],[4,0,-1]]`, `R_b = [[4,1,-4],[9,4,-12],[6,2,-7]]`.
+- **Properties:** involutions, commute, `B = R_a C = R_b A`.
+
+### `alpha`
+- **Definition:** `a_u`, `b_u` or `c_u` of the fork node `u` for a B/C, A/B or A/C fork. Extends the glossary's `alpha` (T15/T17) to the A/C swap.

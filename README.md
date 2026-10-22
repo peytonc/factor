@@ -37,6 +37,7 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T15](theorems/T15-differential-suffix-propagation.md) | Differential Suffix Propagation | Gives the exact single-swap leaf error vector: v_shadow - v_key = sigma * alpha * (R * delta). | T11 |
 | [T16](theorems/T16-geometric-parent-determinism.md) | Geometric Parent Determinism | For a node with known (p,q), the generating parent's matrix is read off from the ratio lambda = q/p. | T01 |
 | [T17](theorems/T17-multiswap-differential.md) | Multi-Swap Differential | Gives the exact 3D leaf difference for k swaps as a linear combination lying inside the lattice Lambda. | T11, T15 |
+| [T18](theorems/T18-sibling-right-triangle.md) | Sibling Right Triangle | B = R_a C = R_b A for two fixed perpendicular reflections; the three children form a right triangle with sides 2a, 2b, 2c. | T01, T11 |
 
 Each row links to its statement in [`theorems/`](theorems/); every statement links
 to its companion proof in [`proofs/`](proofs/).
