@@ -2,12 +2,9 @@
 id: T08
 type: theorem
 title: Prime Modular Orbit Cardinality
-slug: prime-orbit-cardinality
 depends_on: [T06, T07]
 notation: ../glossary.md
 variables: [M, Orbit_M]
-status: proven
-proof_file: ../proofs/T08-prime-orbit-cardinality-proof.md
 ---
 
 # T08 — Prime Modular Orbit Cardinality

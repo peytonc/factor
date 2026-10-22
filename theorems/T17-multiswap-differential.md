@@ -2,12 +2,9 @@
 id: T17
 type: theorem
 title: Multi-Swap Differential
-slug: multiswap-differential
 depends_on: [T11, T15]
 notation: ../glossary.md
 variables: [P_key, P_shadow, alpha_m, delta_m, e_m, M_m, sigma_m, R_m, Lambda]
-status: proven
-proof_file: ../proofs/T17-multiswap-differential-proof.md
 ---
 
 # T17 — Multi-Swap Differential

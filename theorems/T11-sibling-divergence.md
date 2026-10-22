@@ -2,12 +2,9 @@
 id: T11
 type: theorem
 title: Sibling Divergence
-slug: sibling-divergence
 depends_on: [T01]
 notation: ../glossary.md
 variables: [delta_a, delta_b, a_parent, b_parent]
-status: proven
-proof_file: ../proofs/T11-sibling-divergence-proof.md
 ---
 
 # T11 — Sibling Divergence

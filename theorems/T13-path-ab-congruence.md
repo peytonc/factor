@@ -2,12 +2,9 @@
 id: T13
 type: theorem
 title: Path A/B Modular Congruence
-slug: path-ab-congruence
 depends_on: [T11]
 notation: ../glossary.md
 variables: [P, Q_fork, Q_swap, R, v_parent, b_parent, M]
-status: proven
-proof_file: ../proofs/T13-path-ab-congruence-proof.md
 ---
 
 # T13 — Path A/B Modular Congruence

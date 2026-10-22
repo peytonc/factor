@@ -2,12 +2,9 @@
 id: T03
 type: theorem
 title: Non-Trivial Unique Path (Unique Existence)
-slug: nontrivial-path-existence
 depends_on: [T01]
 notation: ../glossary.md
 variables: [a_target, p_target, q_target]
-status: proven
-proof_file: ../proofs/T03-nontrivial-path-existence-proof.md
 ---
 
 # T03 — Non-Trivial Unique Path (Unique Existence)

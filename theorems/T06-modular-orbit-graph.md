@@ -2,12 +2,9 @@
 id: T06
 type: theorem
 title: Modular Orbit Graph (Finite State Machine)
-slug: modular-orbit-graph
 depends_on: [T05]
 notation: ../glossary.md
 variables: [M, G, Gamma, Orbit_M, v_root]
-status: proven
-proof_file: ../proofs/T06-modular-orbit-graph-proof.md
 ---
 
 # T06 — Modular Orbit Graph (Finite State Machine)

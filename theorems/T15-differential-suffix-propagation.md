@@ -2,12 +2,9 @@
 id: T15
 type: theorem
 title: Differential Suffix Propagation
-slug: differential-suffix-propagation
 depends_on: [T11]
 notation: ../glossary.md
 variables: [P_key, P_shadow, Q, Q_swap, R, v_parent, alpha, delta, sigma]
-status: proven
-proof_file: ../proofs/T15-differential-suffix-propagation-proof.md
 ---
 
 # T15 — Differential Suffix Propagation

@@ -2,12 +2,9 @@
 id: T05
 type: theorem
 title: Modular Algebraic State Transition
-slug: modular-state-transition
 depends_on: [T01]
 notation: ../glossary.md
 variables: [v, G, M, d]
-status: proven
-proof_file: ../proofs/T05-modular-state-transition-proof.md
 ---
 
 # T05 — Modular Algebraic State Transition

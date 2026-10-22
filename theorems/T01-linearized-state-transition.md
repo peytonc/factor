@@ -2,12 +2,9 @@
 id: T01
 type: theorem
 title: Linearized Algebraic State Transition
-slug: linearized-state-transition
 depends_on: []
 notation: ../glossary.md
 variables: [v, G, A, B, C, p, q, a]
-status: proven
-proof_file: ../proofs/T01-linearized-state-transition-proof.md
 ---
 
 # T01 — Linearized Algebraic State Transition

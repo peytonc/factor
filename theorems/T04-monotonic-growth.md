@@ -2,12 +2,9 @@
 id: T04
 type: theorem
 title: Monotonic Growth
-slug: monotonic-growth
 depends_on: [T01]
 notation: ../glossary.md
 variables: [v, G, a, p, q]
-status: proven
-proof_file: ../proofs/T04-monotonic-growth-proof.md
 ---
 
 # T04 — Monotonic Growth

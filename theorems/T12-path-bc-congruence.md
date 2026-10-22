@@ -2,12 +2,9 @@
 id: T12
 type: theorem
 title: Path B/C Modular Congruence
-slug: path-bc-congruence
 depends_on: [T11]
 notation: ../glossary.md
 variables: [P, Q_fork, Q_swap, R, v_parent, a_parent, M]
-status: proven
-proof_file: ../proofs/T12-path-bc-congruence-proof.md
 ---
 
 # T12 — Path B/C Modular Congruence

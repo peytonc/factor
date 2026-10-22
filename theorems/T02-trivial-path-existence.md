@@ -2,12 +2,9 @@
 id: T02
 type: theorem
 title: Trivial Path (Unique Existence)
-slug: trivial-path-existence
 depends_on: [T01]
 notation: ../glossary.md
 variables: [a_target, d_target, A, p, q]
-status: proven
-proof_file: ../proofs/T02-trivial-path-existence-proof.md
 ---
 
 # T02 — Trivial Path (Unique Existence)

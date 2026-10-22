@@ -2,12 +2,9 @@
 id: T07
 type: theorem
 title: Prime Modular Axis Alignment
-slug: prime-axis-alignment
 depends_on: [T06]
 notation: ../glossary.md
 variables: [M, v, B_M, I_M, X_axes, p, q, a]
-status: proven
-proof_file: ../proofs/T07-prime-axis-alignment-proof.md
 ---
 
 # T07 — Prime Modular Axis Alignment

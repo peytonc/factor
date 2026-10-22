@@ -2,12 +2,9 @@
 id: T14
 type: theorem
 title: Multiple Swaps Modular Congruence
-slug: multiswap-congruence
 depends_on: [T12, T13]
 notation: ../glossary.md
 variables: [P_key, P_shadow, M_m, a_parent, b_parent]
-status: proven
-proof_file: ../proofs/T14-multiswap-congruence-proof.md
 ---
 
 # T14 — Multiple Swaps Modular Congruence

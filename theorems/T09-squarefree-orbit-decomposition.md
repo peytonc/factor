@@ -2,12 +2,9 @@
 id: T09
 type: theorem
 title: Square-Free Modular Orbit Decomposition
-slug: squarefree-orbit-decomposition
 depends_on: [T06, T08]
 notation: ../glossary.md
 variables: [M, O_M, O_pi, Phi]
-status: proven
-proof_file: ../proofs/T09-squarefree-orbit-decomposition-proof.md
 ---
 
 # T09 — Square-Free Modular Orbit Decomposition

@@ -2,12 +2,9 @@
 id: T16
 type: theorem
 title: Geometric Parent Determinism
-slug: geometric-parent-determinism
 depends_on: [T01]
 notation: ../glossary.md
 variables: [p, q, lambda]
-status: proven
-proof_file: ../proofs/T16-geometric-parent-determinism-proof.md
 ---
 
 # T16 — Geometric Parent Determinism
