@@ -3,12 +3,11 @@
 Standard pytest suite that has one test file per theorem, each exposing a single dedicated test function. 
 A regression now isolates to exactly one failing test instead of a whole cluster.
 
-The two small helpers that were genuinely shared between theorems in the old
-`differential.py` (`_fork_congruence` for T12/T13, `_swap_data` for T14/T17)
-are short and are kept local to each theorem file, so the only cross-theorem
-imports are the kernel and the `Checker`. Single-theorem helpers
-(`_t15_case`, `_t17_predictions`, the T01 factor recursion, `SWAP_PAIRS`) live
-beside the theorem that uses them.
+Helpers used by more than one test live in `core.py` (for example `fork_congruence` for
+T12/T13, `swap_data` for T14/T17, and the factor-pair moves `PQ_STEP` and `walk_pq`), so
+the only cross-test imports are the kernel and the `Checker`. Helpers used by a single test
+(`_t15_case`, `_t17_predictions`, `SWAP_PAIRS`) live beside that test. A test's docstring
+says how its theorem is checked; the theorem itself is stated only in `theorems/`.
 
 ## Running
 

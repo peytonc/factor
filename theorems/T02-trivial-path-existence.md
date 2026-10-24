@@ -3,11 +3,10 @@ id: T02
 type: theorem
 title: Trivial Path (Unique Existence)
 depends_on: [T01]
-notation: ../glossary.md
 variables: [a_target, d_target, A, p, q]
 ---
 
-# T02 — Trivial Path (Unique Existence)
+## Summary
 
 > The trivial factorization 1*a_target sits on the all-A branch at depth (a_target - 3)/2.
 

@@ -1,8 +1,4 @@
-"""T09 — Square-Free Modular Orbit Decomposition.
-
-|O_M| = prod |O_{p_i}| and the Phi image equals the full Cartesian product set,
-for square-free M.
-"""
+"""Checks T09 for every configured square-free modulus."""
 from __future__ import annotations
 
 from itertools import product as iproduct
@@ -12,7 +8,7 @@ from checker import Checker
 
 
 def test_t09(cfg):
-    chk = Checker("T09", "Square-Free Modular Orbit Decomposition")
+    chk = Checker("T09")
     for m in cfg.squarefree:
         primes = [p for p, k in prime_power_factorization(m)]
         o_m = orbit(m)

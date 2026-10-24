@@ -1,11 +1,10 @@
 ---
 id: T01
 type: proof
-title: Linearized Algebraic State Transition (Proof)
-depends_on: []
+title: Linearized Algebraic State Transition
 ---
 
-# Proof
+## Proof
 
 Use the PPT identities `p^2 = c - b` and `q^2 = c + b`. Derive the rows of the matrices by expressing the child factors in terms of the parent factors.
 

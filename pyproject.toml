@@ -3,7 +3,7 @@ name = "factor"
 version = "0.1.0"
 description = "Factorization via Berggren PPT-tree navigation."
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 # Runtime is standard-library only; pytest is needed only to run the suite.
 dependencies = []
 

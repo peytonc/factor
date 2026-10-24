@@ -3,11 +3,10 @@ id: T17
 type: theorem
 title: Multi-Swap Differential
 depends_on: [T11, T15]
-notation: ../glossary.md
 variables: [P_key, P_shadow, alpha_m, delta_m, e_m, M_m, sigma_m, R_m, Lambda]
 ---
 
-# T17 — Multi-Swap Differential
+## Summary
 
 > Gives the exact 3D leaf difference for k swaps as a linear combination lying inside the lattice Lambda.
 
@@ -16,12 +15,7 @@ variables: [P_key, P_shadow, alpha_m, delta_m, e_m, M_m, sigma_m, R_m, Lambda]
 - Let `P_key` be the chronological sequence of generators leading to a leaf node v_key.
 - Let `P_shadow` be a parallel sequence differing from P_key by k distinct adjacent matrix swaps at depths d_1, ..., d_k.
 - Let `v_parent_m` be the key-path node at depth d_m immediately preceding the m-th swap point.
-- Let `alpha_m` be the localized scalar parameter of v_parent_m: if the swap is B <-> C, `alpha_m = a_parent_m` (odd leg); if A <-> B, `alpha_m = b_parent_m` (even leg).
-- Let `delta_m` be the constant sibling-divergence vector from Theorem 11: `delta_a = [0, 8, 2]^T` for B<->C; `delta_b = [2, 6, 4]^T` for A<->B.
-- Let `e_m = delta_m / 2` be the half-divergence vector: `e_a = [0, 4, 1]^T`, `e_b = [1, 3, 2]^T`.
-- Let `M_m = 2*alpha_m` be the modular base scalar for the m-th swap.
-- Let `sigma_m` be the directional swap sign: `+1` if (C -> B) or (A -> B); `-1` if (B -> C) or (B -> A).
-- Let `R_m` be the shadow-path suffix matrix product of all subsequent generators applied after the swapped generator at depth d_m down to the leaf: `R_m = G_n * G_(n-1) * ... * G_(d_m+2)`.
+- Let `R_m` be the shadow-path suffix matrix product of all subsequent generators applied after the swapped generator at depth d_m down to the leaf: `R_m = G_leaf * ... * G_(d_m+2)`.
 - Let `v_key` and `v_shadow` be the final 3-D algebraic state vectors evaluated at the leaf.
 
 ## Statement

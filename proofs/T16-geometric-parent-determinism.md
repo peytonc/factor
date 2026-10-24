@@ -1,11 +1,10 @@
 ---
 id: T16
 type: proof
-title: Geometric Parent Determinism (Proof)
-depends_on: [T01]
+title: Geometric Parent Determinism
 ---
 
-# Proof
+## Proof
 
 Consider the forward transformations from a parent node (p_parent, q_parent) to a child node (p, q).
 

@@ -1,8 +1,5 @@
-"""T10 — Generalized Modular Orbit Decomposition.
-
-|O_{p^k}| = p^{2(k-1)}*|O_p| with surjective projection and uniform Hensel
-fibers; the product law over maximal prime-power components for general odd M.
-"""
+"""Checks T10 for every configured prime power (including uniform Hensel fibres) and
+every configured mixed odd modulus."""
 from __future__ import annotations
 
 from collections import Counter
@@ -13,7 +10,7 @@ from checker import Checker
 
 
 def test_t10(cfg):
-    chk = Checker("T10", "Generalized Modular Orbit Decomposition")
+    chk = Checker("T10")
     for pk in cfg.prime_powers:
         ((p, k),) = prime_power_factorization(pk)
         o_pk = orbit(pk)
@@ -32,7 +29,7 @@ def test_t10(cfg):
         expected = 1
         for o_q in comp_orbits:
             expected *= len(o_q)
-        chk.check(len(o_m) == expected, f"|Orbit({m})| != prod |Orbit(Q_i)|")
+        chk.check(len(o_m) == expected, f"|Orbit({m})| != prod |Orbit(omega_comp_i)|")
         image = {tuple(vec_mod(v, q) for q in comps) for v in o_m}
         chk.check(image == set(iproduct(*comp_orbits)),
                   f"Phi image != product of prime-power orbits for M={m}")

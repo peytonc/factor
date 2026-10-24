@@ -1,10 +1,5 @@
-"""T03 — Non-Trivial Unique Path (Unique Existence).
-
-Injectivity of node -> (p,q) over the enumeration, coprime/odd-parity and
-Euclid-parameter constraints, and uniqueness of the non-trivial pair per leg.
-(Surjectivity onto all coprime odd pairs is Berggren's classical bijection and
-is structural, not finitely testable.)
-"""
+"""Checks T03 on the enumerated tree. Surjectivity onto all coprime odd pairs (Berggren's
+bijection) cannot be checked on a finite tree and is not tested."""
 from __future__ import annotations
 
 import math
@@ -14,7 +9,7 @@ from checker import Checker
 
 
 def test_t03(cfg):
-    chk = Checker("T03", "Non-Trivial Unique Path (Unique Existence)")
+    chk = Checker("T03")
     seen = {}
     semiprime_nodes = {}
     for node in enumerate_tree(cfg.depth):
@@ -35,6 +30,5 @@ def test_t03(cfg):
     for a_val, pairs in semiprime_nodes.items():
         chk.check(len(set(pairs)) == len(pairs), f"duplicate non-trivial pair for a={a_val}")
 
-    chk.note(f"{len(seen)} nodes enumerated to depth {cfg.depth}; node -> (p,q) injective; "
-             "surjectivity onto all coprime odd pairs is Berggren's classical bijection (structural)")
+    chk.note(f"{len(seen)} nodes enumerated to depth {cfg.depth}")
     chk.finalize()

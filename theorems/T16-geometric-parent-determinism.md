@@ -3,17 +3,16 @@ id: T16
 type: theorem
 title: Geometric Parent Determinism
 depends_on: [T01]
-notation: ../glossary.md
 variables: [p, q, lambda]
 ---
 
-# T16 — Geometric Parent Determinism
+## Summary
 
 > For a node with known (p,q), the generating parent's matrix is read off from the ratio lambda = q/p.
 
 ## Definitions
 
-- Let `p` and `q` be the known integer factors of a PPT node (such as a surrogate node v_S), satisfying `1 <= p < q`.
+- Let `p` and `q` be the known integer factors of a PPT node, satisfying `1 <= p < q`.
 - Let `lambda = q / p` be the factor ratio of the child node.
 
 ## Statement

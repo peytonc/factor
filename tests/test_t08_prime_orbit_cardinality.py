@@ -1,8 +1,4 @@
-"""T08 — Prime Modular Orbit Cardinality.
-
-|Orbit(M)| = (M^2-1)/2, axis count M-1, and each non-zero residue class
-(M-1)/2.
-"""
+"""Checks T08 on the full orbit of every configured prime."""
 from __future__ import annotations
 
 from collections import Counter
@@ -12,7 +8,7 @@ from checker import Checker
 
 
 def test_t08(cfg):
-    chk = Checker("T08", "Prime Modular Orbit Cardinality")
+    chk = Checker("T08")
     for m in cfg.primes:
         o = orbit(m)
         chk.check(len(o) == (m * m - 1) // 2, f"|Orbit({m})| != (M^2-1)/2")

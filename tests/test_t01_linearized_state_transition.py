@@ -1,29 +1,18 @@
-"""T01 — Linearized Algebraic State Transition.
-
-Full-tree cross-check that the algebraic action (A/B/C on v) commutes with the
-geometric Berggren action on (a,b,c) and with the (p,q) factor recursion, plus
-the PPT identities, determinants, and the p-preserve/promote claims.
-"""
+"""Checks T01: every enumerated node is rebuilt with the state matrices, the Berggren
+matrices and the factor-pair moves, and the three results are compared."""
 from __future__ import annotations
 
 import math
 
 from core import (
-    A, B, C, BERGGREN, GEO_ROOT, enumerate_tree, det3, geo_from_pq,
+    A, B, C, BERGGREN, GEO_ROOT, PQ_STEP, enumerate_tree, det3, geo_from_pq,
     mat_vec,
 )
 from checker import Checker
 
-# Factor recursion implied by T01 (also used by the T16 proof).
-FACTOR_RECURSION = {
-    "A": lambda p, q: (p, 2 * p + q),
-    "B": lambda p, q: (q, 2 * q + p),
-    "C": lambda p, q: (q, 2 * q - p),
-}
-
 
 def test_t01(cfg):
-    chk = Checker("T01", "Linearized Algebraic State Transition")
+    chk = Checker("T01")
 
     # Determinant / orientation claims.
     chk.check(det3(A) == 1, "det(A) != 1")
@@ -40,7 +29,7 @@ def test_t01(cfg):
         geo_child = mat_vec(BERGGREN[g], geo[parent_path])
         geo[node.path] = geo_child
         p_par, q_par = pq[parent_path]
-        p, q = FACTOR_RECURSION[g](p_par, q_par)
+        p, q = PQ_STEP[g](p_par, q_par)
         pq[node.path] = (p, q)
 
         chk.check(node.v == (p * p, q * q, p * q),

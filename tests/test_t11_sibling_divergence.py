@@ -1,8 +1,4 @@
-"""T11 — Sibling Divergence.
-
-Exact v_B - v_C = a*delta_a and v_B - v_A = b*delta_b over the full enumerated
-tree.
-"""
+"""Checks T11 at every node of the enumerated tree."""
 from __future__ import annotations
 
 from core import (
@@ -12,7 +8,7 @@ from checker import Checker
 
 
 def test_t11(cfg):
-    chk = Checker("T11", "Sibling Divergence")
+    chk = Checker("T11")
     for node in enumerate_tree(cfg.depth - 1):
         a_par, b_par = parent_legs(node.v)
         v_a = mat_vec(GENS["A"], node.v)

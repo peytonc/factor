@@ -1,11 +1,10 @@
 ---
 id: T04
 type: proof
-title: Monotonic Growth (Proof)
-depends_on: [T01]
+title: Monotonic Growth
 ---
 
-# Proof
+## Proof
 
 Examine the third row of each transition matrix acting on the state vector `v = [p^2, q^2, a]^T`.
 

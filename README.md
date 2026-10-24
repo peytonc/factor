@@ -6,9 +6,8 @@ state vector `v = [p^2, q^2, a]^T`, and the three Berggren generators are realiz
 as integer matrices **A**, **B**, **C** acting on `v`. The research goal is to locate
 the node whose odd leg equals a known semiprime `a_target` whose factors are unknown.
 
-> **Symbol reference:** every variable used across the repository is defined once in
-> [`glossary.md`](glossary.md). Theorem and proof files reference it instead
-> of re-defining symbols.
+> **Symbols:** notation shared by several theorems is defined once in
+> [`glossary.md`](glossary.md); a symbol used by only one theorem is defined in that theorem.
 
 ## Project Goal
 
@@ -37,11 +36,13 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T15](theorems/T15-differential-suffix-propagation.md) | Differential Suffix Propagation | Gives the exact single-swap leaf error vector: v_shadow - v_key = sigma * alpha * (R * delta). |
 | [T16](theorems/T16-geometric-parent-determinism.md) | Geometric Parent Determinism | For a node with known (p,q), the generating parent's matrix is read off from the ratio lambda = q/p. |
 | [T17](theorems/T17-multiswap-differential.md) | Multi-Swap Differential | Gives the exact 3D leaf difference for k swaps as a linear combination lying inside the lattice Lambda. |
-| [T18](theorems/T18-sibling-right-triangle.md) | Sibling Right Triangle | B = R_a C = R_b A for two fixed perpendicular reflections; the three children form a right triangle with sides 2a, 2b, 2c. |
-| [T19](theorems/T19-shadow-separation.md) | Shadow Separation | A key and its shadow keep the cross-determinant 2·alpha of the fork at every depth (all three swap types); hence a·a' + alpha^2 is a square and the key's factors follow from its shadow. |
+| [T18](theorems/T18-sibling-right-triangle.md) | Sibling Right Triangle and Branch Reflections | B = R_a C = R_b A for two fixed perpendicular reflections, so the three children of every node form a right triangle with sides 2a, 2b, 2c. |
+| [T19](theorems/T19-shadow-separation.md) | Shadow Separation | For a key node (p, q) and its shadow (p', q'), the cross-determinant \|p q' - q p'\| equals 2*alpha at every depth, where alpha is the fork's a, b or c; hence a*a' + alpha^2 is a perfect square and the key's factors follow from its shadow. |
+| [T20](theorems/T20-tail-separation.md) | Tail Separation | Deleting the first j moves of a node's path moves the node by exactly \|3 p_u - q_u\|, where u is the node those j moves reach (2 or 4 for a single move); hence a*a' + alpha^2 is a perfect square and the one-move tail yields a factor of a. |
+| [T21](theorems/T21-grandchild-grid.md) | Grandchild Grid | Applying T18 at a node and again at each child places the nine grandchildren on a 3x3 grid whose rows are the children's T18 triangles, whose columns are copies of the node's own T18 triangle, and whose 2x2 blocks all have equal diagonals given by linear forms in a, b, c. |
 
-Each row links to its statement in [`theorems/`](theorems/); every statement links
-to its companion proof in [`proofs/`](proofs/).
+Each ID links to its statement in [`theorems/`](theorems/). Its proof has the same file name
+in [`proofs/`](proofs/), and its test is `tests/test_tNN_*.py`.
 
 ## Numerical Validation
 

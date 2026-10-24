@@ -3,11 +3,10 @@ id: T03
 type: theorem
 title: Non-Trivial Unique Path (Unique Existence)
 depends_on: [T01]
-notation: ../glossary.md
 variables: [a_target, p_target, q_target]
 ---
 
-# T03 — Non-Trivial Unique Path (Unique Existence)
+## Summary
 
 > Exactly one non-trivial path reaches the (p_target, q_target) node; it must use at least one B or C transition.
 

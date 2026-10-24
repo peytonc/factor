@@ -212,6 +212,73 @@ def random_path(rng: random.Random, n: int) -> Tuple[str, ...]:
     return tuple(rng.choice(GEN_NAMES) for _ in range(n))
 
 
+def fork_congruence(chk, cfg, fork_pair, salt) -> None:
+    """Fork at a random parent, follow an identical random suffix on both
+    branches, and check congruence at every depth (T12, T13)."""
+    rng = cfg.rng(salt)
+    for _ in range(cfg.trials):
+        prefix = random_path(rng, rng.randint(0, 6))
+        v_parent = apply_path(prefix)
+        kind = swap_kind(*fork_pair)
+        modulus = 2 * alpha_for(kind, v_parent)
+        key_fork = rng.choice(fork_pair)
+        shadow_fork = fork_pair[0] if key_fork == fork_pair[1] else fork_pair[1]
+        v = mat_vec(GENS[key_fork], v_parent)
+        w = mat_vec(GENS[shadow_fork], v_parent)
+        chk.check(all(x % modulus == 0 for x in vec_sub(w, v)),
+                  f"children not congruent mod {modulus}")
+        for g in random_path(rng, rng.randint(0, 6)):
+            v = mat_vec(GENS[g], v)
+            w = mat_vec(GENS[g], w)
+            chk.check(all(x % modulus == 0 for x in vec_sub(w, v)),
+                      f"descendants not congruent mod {modulus}")
+
+
+def swap_data(key, shadow, idxs):
+    """Per-swap (idx, kind, sign, alpha, M) read off the KEY path (T14, T17)."""
+    out = []
+    for i in idxs:
+        kind = swap_kind(key[i], shadow[i])
+        sgn = sigma(key[i], shadow[i])
+        v_parent = apply_path(key[:i])
+        alpha = alpha_for(kind, v_parent)
+        out.append((i, kind, sgn, alpha, 2 * alpha))
+    return out
+
+
+# --------------------------------------------------------------------------
+# Factor-pair moves and the Lorentz form (T01, T18-T21)
+# --------------------------------------------------------------------------
+
+PQ_STEP = {
+    "A": lambda p, q: (p, 2 * p + q),
+    "B": lambda p, q: (q, 2 * q + p),
+    "C": lambda p, q: (q, 2 * q - p),
+}
+PQ_ROOT: Tuple[int, int] = (1, 3)
+
+
+def walk_pq(path: Sequence[str], pq: Tuple[int, int] = PQ_ROOT) -> Tuple[int, int]:
+    """Apply moves to a factor pair in chronological (traversal) order."""
+    for g in path:
+        pq = PQ_STEP[g](*pq)
+    return pq
+
+
+def state_from_pq(p: int, q: int) -> Vec:
+    return (p * p, q * q, p * q)
+
+
+def cross(x: Sequence[int], y: Sequence[int]) -> int:
+    """|p q' - q p'| for factor pairs x = (p, q), y = (p', q')."""
+    return abs(x[0] * y[1] - x[1] * y[0])
+
+
+def qform(u: Sequence[int]) -> int:
+    """Q(u) = u[0] u[1] - u[2]^2 (glossary)."""
+    return u[0] * u[1] - u[2] * u[2]
+
+
 # --------------------------------------------------------------------------
 # Modular-orbit machinery (T05-T10)
 # --------------------------------------------------------------------------

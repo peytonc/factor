@@ -1,11 +1,10 @@
 ---
 id: T11
 type: proof
-title: Sibling Divergence (Proof)
-depends_on: [T01]
+title: Sibling Divergence
 ---
 
-# Proof
+## Proof
 
 The difference matrix between sibling generators is `Delta_a = B - C = [[0,0,0],[0,0,8],[0,0,2]]`. Apply this difference matrix to the current state vector `v = [p^2, q^2, a]^T`, giving `Delta_a * v = [0, 8a, 2a]^T`. Applying this to the parent yields the difference between the immediate children `v_B - v_C = Delta_a * v_parent = [0, 8a, 2a]^T = a_parent * delta_a`.
 

@@ -3,20 +3,17 @@ id: T04
 type: theorem
 title: Monotonic Growth
 depends_on: [T01]
-notation: ../glossary.md
 variables: [v, G, a, p, q]
 ---
 
-# T04 — Monotonic Growth
+## Summary
 
 > The odd leg a strictly increases at every transition, guaranteeing a monotonic descent.
 
 ## Definitions
 
-- Let `v_(d+1) = G_d * v_d` be the state transition to a child node at depth d+1.
 - Let `a_d = v_d[2]` be the odd leg at depth d.
-- `a_(d+1) > a_d` is the growth inequality.
 
 ## Statement
 
-The odd leg a_d strictly increases at every step of the tree.
+The odd leg strictly increases at every step: `a_(d+1) > a_d`.

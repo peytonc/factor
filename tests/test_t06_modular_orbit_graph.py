@@ -1,9 +1,5 @@
-"""T06 — Modular Orbit Graph (Finite State Machine).
-
-Generators are units of GL(3, Z/MZ) with explicit inverses, permute the orbit,
-and the orbit is strongly connected (forward orbit subset of backward-reachable
-set of the root).
-"""
+"""Checks T06 for every configured modulus; strong connectivity is tested as
+"the orbit is contained in the set of states that can reach the root"."""
 from __future__ import annotations
 
 from core import (
@@ -14,7 +10,7 @@ from checker import Checker
 
 
 def test_t06(cfg):
-    chk = Checker("T06", "Modular Orbit Graph (Finite State Machine)")
+    chk = Checker("T06")
     moduli = cfg.primes + cfg.prime_powers + cfg.squarefree + cfg.mixed_odd
     for m in moduli:
         for name in GEN_NAMES:

@@ -1,9 +1,4 @@
-"""T16 — Geometric Parent Determinism.
-
-The lambda = q/p interval classifier (exact integer comparisons, no floats)
-recovers the true generator at every enumerated node; no boundary values occur
-off the root.
-"""
+"""Checks T16 at every node of the enumerated tree, using exact integer comparisons."""
 from __future__ import annotations
 
 from core import enumerate_tree, factors_from_v
@@ -11,7 +6,7 @@ from checker import Checker
 
 
 def test_t16(cfg):
-    chk = Checker("T16", "Geometric Parent Determinism")
+    chk = Checker("T16")
     for node in enumerate_tree(cfg.depth):
         p, q = factors_from_v(node.v)
         if node.parent is None:

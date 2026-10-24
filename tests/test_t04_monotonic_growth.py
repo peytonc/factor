@@ -1,8 +1,4 @@
-"""T04 — Monotonic Growth.
-
-Strict growth of the odd leg a across every enumerated edge and on deep
-(length-200) random paths.
-"""
+"""Checks T04 on every enumerated edge and on 50 random paths of length 200."""
 from __future__ import annotations
 
 from core import GENS, V_ROOT, enumerate_tree, mat_vec, random_path
@@ -10,7 +6,7 @@ from checker import Checker
 
 
 def test_t04(cfg):
-    chk = Checker("T04", "Monotonic Growth")
+    chk = Checker("T04")
     for node in enumerate_tree(cfg.depth):
         if node.parent is not None:
             chk.check(node.v[2] > node.parent.v[2],

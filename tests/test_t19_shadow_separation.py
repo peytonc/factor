@@ -1,36 +1,23 @@
-"""T19 — Shadow Separation.
-
-For random forks u and random suffixes R (all three fork types B/C, A/B, A/C):
-(a) |p q' - q p'| = 2 alpha;  (b) a a' + alpha^2 is a perfect square S^2;
-(c) the key's factors are recovered from (shadow, alpha, a) by p = (S ± alpha)/q'.
-"""
+"""Checks T19 on random forks and random suffixes, for all three fork types."""
 from __future__ import annotations
 
 import math
 
 from checker import Checker
-
-_G = {"A": lambda p, q: (p, 2 * p + q), "B": lambda p, q: (q, 2 * q + p), "C": lambda p, q: (q, 2 * q - p)}
-
-
-def _run(word, pq):
-    for g in word:
-        pq = _G[g](*pq)
-    return pq
+from core import PQ_STEP, cross, geo_from_pq, walk_pq
 
 
 def test_t19(cfg):
-    chk = Checker("T19", "Shadow Separation")
+    chk = Checker("T19")
     rng = cfg.rng("t19")
     for _ in range(cfg.trials):
-        u = _run("".join(rng.choice("ABC") for _ in range(rng.randint(0, cfg.depth))), (1, 3))
-        pu, qu = u
-        alphas = {"BC": pu * qu, "AB": (qu * qu - pu * pu) // 2, "AC": (qu * qu + pu * pu) // 2}
+        u = walk_pq("".join(rng.choice("ABC") for _ in range(rng.randint(0, cfg.depth))))
+        alphas = dict(zip(("BC", "AB", "AC"), geo_from_pq(*u)))
         suffix = "".join(rng.choice("ABC") for _ in range(rng.randint(0, cfg.depth + 2)))
-        for kind, (g1, g2) in (("BC", ("B", "C")), ("AB", ("A", "B")), ("AC", ("A", "C"))):
+        for kind in ("BC", "AB", "AC"):
             alpha = alphas[kind]
-            (p, q), (pp, qp) = _run(suffix, _G[g1](*u)), _run(suffix, _G[g2](*u))
-            chk.check(abs(p * qp - q * pp) == 2 * alpha, f"{kind}: |pq'-qp'| != 2 alpha at fork {u}")
+            (p, q), (pp, qp) = walk_pq(suffix, PQ_STEP[kind[0]](*u)), walk_pq(suffix, PQ_STEP[kind[1]](*u))
+            chk.check(cross((p, q), (pp, qp)) == 2 * alpha, f"{kind}: |pq'-qp'| != 2 alpha at fork {u}")
             n = p * q * pp * qp + alpha * alpha
             s = math.isqrt(n)
             chk.check(s * s == n, f"{kind}: a a' + alpha^2 not a square at fork {u}")

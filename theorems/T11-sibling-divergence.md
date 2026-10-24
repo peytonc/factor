@@ -3,25 +3,18 @@ id: T11
 type: theorem
 title: Sibling Divergence
 depends_on: [T01]
-notation: ../glossary.md
 variables: [delta_a, delta_b, a_parent, b_parent]
 ---
 
-# T11 — Sibling Divergence
+## Summary
 
 > The difference between sibling children is strictly linear in the parent's odd leg (B vs C) or even leg (B vs A).
 
 ## Definitions
 
-- Let `delta_a = [0, 8, 2]^T` be the odd-leg divergence vector for B vs C.
-- Let `delta_b = [2, 6, 4]^T` be the even-leg divergence vector for B vs A.
-- Let `a_parent = v_parent[2]` be the odd leg of the parent node.
-- Let `b_parent = (v_parent[1] - v_parent[0]) / 2` be the even leg of the parent node.
-- `v_B - v_C = a_parent * delta_a`.
-- `v_B - v_A = b_parent * delta_b`.
+- Let `v_A = A v_parent`, `v_B = B v_parent` and `v_C = C v_parent` be the three children.
 
 ## Statement
 
-The algebraic difference between the B-child and C-child is strictly linear with respect to the parent's odd leg a.
-
-The algebraic difference between the B-child and A-child is strictly linear with respect to the parent's even leg b.
+    v_B - v_C = a_parent * delta_a
+    v_B - v_A = b_parent * delta_b

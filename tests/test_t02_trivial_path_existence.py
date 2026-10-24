@@ -1,7 +1,4 @@
-"""T02 — Trivial Path (Unique Existence).
-
-a = 3 + 2d on the all-A branch, and the depth formula d_target = (a_target-3)/2.
-"""
+"""Checks T02 by walking the all-A branch to depth 2000 and four sample targets."""
 from __future__ import annotations
 
 from core import GENS, V_ROOT, mat_vec
@@ -9,7 +6,7 @@ from checker import Checker
 
 
 def test_t02(cfg):
-    chk = Checker("T02", "Trivial Path (Unique Existence)")
+    chk = Checker("T02")
     v = V_ROOT
     n_steps = 2000
     for d in range(n_steps + 1):
@@ -25,5 +22,5 @@ def test_t02(cfg):
         chk.check(v == (1, a_target * a_target, a_target),
                   f"trivial node wrong for a_target={a_target}")
 
-    chk.note(f"all-A branch walked to depth {n_steps}; a hits every odd >= 3 exactly once")
+    chk.note(f"all-A branch walked to depth {n_steps}")
     chk.finalize()

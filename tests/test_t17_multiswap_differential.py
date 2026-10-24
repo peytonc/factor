@@ -1,45 +1,22 @@
-"""T17 — Multi-Swap Differential.
-
-Exact multi-swap superposition and lattice membership of every term, exhaustive
-over all length-5 keys x 2-swap combinations plus deep random trials. R_m is the
-shadow-path suffix product strictly after the swapped step
-(R_m = G_n ... G_(d_m+2), matching T15's R).
-"""
+"""Checks T17 exhaustively for length-5 keys with 2 swaps, plus random deep trials with
+2 to 4 swaps."""
 from __future__ import annotations
 
 from itertools import combinations, product as iproduct
 
 from core import (
-    DELTA, GEN_NAMES, alpha_for, apply_path, make_shadow, mat_vec, path_matrix,
-    random_path, sigma, swap_kind, vec_add, vec_scale, vec_sub,
+    DELTA, GEN_NAMES, apply_path, make_shadow, mat_vec, path_matrix, random_path,
+    swap_data, vec_add, vec_scale, vec_sub,
 )
 from checker import Checker
 
 
-def _swap_data(key, shadow, idxs):
-    """Per-swap (idx, kind, sign, alpha, M) read off the KEY path. Shared with
-    T14; kept local so the only cross-theorem references are the kernel and the
-    Checker."""
-    out = []
-    for i in idxs:
-        kind = swap_kind(key[i], shadow[i])
-        sgn = sigma(key[i], shadow[i])
-        v_parent = apply_path(key[:i])
-        alpha = alpha_for(kind, v_parent)
-        out.append((i, kind, sgn, alpha, 2 * alpha))
-    return out
-
-
 def _t17_predictions(key, shadow, idxs):
-    """Return (exact leaf diff, predicted superposition, lattice_ok).
-
-    R_m is the shadow-path suffix product strictly after the swapped step
-    (G_n ... G_(d_m+2)), matching T15's definition of R.
-    """
+    """Return (exact leaf diff, predicted superposition, lattice_ok)."""
     diff = vec_sub(apply_path(shadow), apply_path(key))
     predicted = (0, 0, 0)
     lattice_ok = True
-    for i, kind, sgn, alpha, m_m in _swap_data(key, shadow, idxs):
+    for i, kind, sgn, alpha, m_m in swap_data(key, shadow, idxs):
         r_m = path_matrix(shadow[i + 1:])
         term = vec_scale(sgn * alpha, mat_vec(r_m, DELTA[kind]))
         if any(x % m_m != 0 for x in term):
@@ -49,7 +26,7 @@ def _t17_predictions(key, shadow, idxs):
 
 
 def test_t17(cfg):
-    chk = Checker("T17", "Multi-Swap Differential")
+    chk = Checker("T17")
     rng = cfg.rng("t17")
     total_cases = 0
 
@@ -82,7 +59,5 @@ def test_t17(cfg):
         chk.check(diff == predicted, f"superposition broken on random trial (n={n}, swaps={idxs})")
         chk.check(lattice_ok, "lattice term not divisible by M_m on random trial")
 
-    chk.note(f"superposition (R_m = G_n..G_(d_m+2), matching T15) exact in "
-             f"{total_cases}/{total_cases} cases "
-             f"({exhaustive_cases} exhaustive + {cfg.trials} random)")
+    chk.note(f"{total_cases} cases ({exhaustive_cases} exhaustive + {cfg.trials} random)")
     chk.finalize()

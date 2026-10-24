@@ -1,8 +1,5 @@
-"""T05 — Modular Algebraic State Transition.
-
-Stepwise reduction mod M equals reduce-at-the-end, across odd prime,
-prime-power, square-free, and mixed moduli.
-"""
+"""Checks T05: reducing at every step equals reducing at the end, for random paths and
+two randomly chosen configured odd moduli per path."""
 from __future__ import annotations
 
 from core import GENS, V_ROOT, apply_path, mat_mod, mat_vec, random_path, vec_mod
@@ -10,7 +7,7 @@ from checker import Checker
 
 
 def test_t05(cfg):
-    chk = Checker("T05", "Modular Algebraic State Transition")
+    chk = Checker("T05")
     rng = cfg.rng("t05")
     moduli = cfg.primes + cfg.prime_powers + cfg.squarefree + cfg.mixed_odd
     for _ in range(cfg.trials // 4):
