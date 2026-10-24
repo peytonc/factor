@@ -102,7 +102,7 @@ Integer matrices acting on the algebraic state vector `v = [p^2, q^2, a]^T`.
 ## Modular Objects
 
 ### `M` — modulus
-- **Definition:** an odd integer modulus, typically `3 <= M < sqrt(a_target)`.
+- **Definition:** an integer modulus `M >= 2`, odd unless a theorem says otherwise, typically `3 <= M < sqrt(a_target)`.
 
 ### `Orbit(M)` / `O_M`
 - **Definition:** the set of reachable states `{ gamma . v_root (mod M) : gamma in Gamma }`.

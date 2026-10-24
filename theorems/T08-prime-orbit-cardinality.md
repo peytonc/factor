@@ -2,7 +2,7 @@
 id: T08
 type: theorem
 title: Prime Modular Orbit Cardinality
-depends_on: [T06, T07]
+depends_on: [T01, T06, T07]
 variables: [M, Orbit_M]
 ---
 
