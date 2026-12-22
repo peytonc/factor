@@ -9,6 +9,8 @@ the only cross-test imports are the kernel and the `Checker`. Helpers used by a 
 (`_t15_case`, `_t17_predictions`, `SWAP_PAIRS`) live beside that test. A test's docstring
 says how its theorem is checked; the theorem itself is stated only in `theorems/`.
 
+New validators: `test_t22_common_suffix_determinant_lattice_fingerprint.py`, `test_t23_synthetic_tail_reconstruction.py`, and `test_t24_common_suffix_quadratic_form.py`.
+
 ## Running
 
 From the repository root:
