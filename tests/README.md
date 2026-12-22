@@ -15,7 +15,7 @@ New validators: `test_t22_common_suffix_determinant_lattice_fingerprint.py`,
 `test_t28_ac_modular_run_periods_crt.py`,
 `test_t29_b_run_modular_periods_generalized_crt.py`,
 `test_t30_complete_odd_modulus_orbit.py`,
-`test_t31_fixed_length_modular_reachability.py`, and
+`test_t31_fixed_length_modular_reachability.py`,
 `test_t32_logarithmic_maximal_run_bound.py`,
 `test_t33_monotone_height_potential_pruning.py`, and
 `test_t34_four_run_modular_reachability_saturation.py`.

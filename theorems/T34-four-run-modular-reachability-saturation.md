@@ -3,7 +3,7 @@ id: T34
 type: theorem
 title: Four-Run Modular Reachability Saturation
 depends_on: [T28, T30]
-variables: [M, m_i, p, q, r, s, d, e, x_i, y_i, z_i, U_M]
+variables: [M, m_i, p, q, r, s, d, e, x, y, z, w, x_i, y_i, z_i, w_i, P_i, D_i, U_M]
 ---
 
 ## Summary
