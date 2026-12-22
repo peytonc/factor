@@ -1,7 +1,7 @@
-"""Checks T24's discriminant-one form and three-value reconstruction data."""
+"""Checks T24's discriminant-one form, reconstruction data, and GCD split."""
 from __future__ import annotations
 
-from itertools import combinations
+from math import gcd
 
 from checker import Checker
 from core import walk_pq
@@ -46,10 +46,16 @@ def test_t24(cfg):
             u = walk_pq(prefix)
             target = walk_pq(suffix, u)
             tail = walk_pq(suffix, root)
-            N, m = target[0] * target[1], tail[0] * tail[1]
+            p, q = target
+            pp, qq = tail
+            N, m = p * q, pp * qq
             alpha = abs(det(u, root)) // 2
-            S = (target[0] * tail[1] + target[1] * tail[0]) // 2
+            X, Y = p * qq, q * pp
+            S = (X + Y) // 2
+
             chk.check(N * m + alpha * alpha == S * S, f"separation square failed for {prefix}, {suffix}")
+            chk.check(abs(X - Y) == 2 * alpha, f"cross-product separation failed for {prefix}, {suffix}")
+            chk.check({X, Y} == {S - alpha, S + alpha}, f"row cross-products failed for {prefix}, {suffix}")
             chk.check(eval_form(coeff, *u) == N, f"target form evaluation failed for {prefix}, {suffix}")
             chk.check(eval_form(coeff, *root) == m, f"tail form evaluation failed for {prefix}, {suffix}")
             plus = (u[0] + root[0], u[1] + root[1])
@@ -57,6 +63,7 @@ def test_t24(cfg):
                 eval_form(coeff, *plus) == N + m + 2 * S,
                 f"sum-point form evaluation failed for {prefix}, {suffix}",
             )
+
             x1, y1 = u
             x2, y2 = root
             eval_matrix = (
@@ -65,8 +72,16 @@ def test_t24(cfg):
                 ((x1+x2)**2, (x1+x2)*(y1+y2), (y1+y2)**2),
             )
             chk.check(
-                abs(det3(eval_matrix)) == abs(det(u, root)) ** 3,
+                det3(eval_matrix) == -det(u, root) ** 3,
                 f"evaluation determinant identity failed for {prefix}",
             )
-            chk.check(det(u, root) != 0, f"evaluation points dependent for {prefix}")
+
+            # Under the coprimality condition, the two GCDs split N into
+            # the original coprime factor pair p,q.
+            common = gcd(N, alpha)
+            if common == 1:
+                recovered = {gcd(N, S - alpha), gcd(N, S + alpha)}
+                chk.check(recovered == {p, q}, f"GCD factor recovery failed for {prefix}, {suffix}")
+            else:
+                chk.check(1 < common < N, f"non-coprime alpha did not itself split N for {prefix}, {suffix}")
     chk.finalize()
