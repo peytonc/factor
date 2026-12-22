@@ -40,6 +40,9 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T19](theorems/T19-shadow-separation.md) | Shadow Separation | For a key node (p, q) and its shadow (p', q'), the cross-determinant \|p q' - q p'\| equals 2*alpha at every depth, where alpha is the fork's a, b or c; hence a*a' + alpha^2 is a perfect square and the key's factors follow from its shadow. |
 | [T20](theorems/T20-tail-separation.md) | Tail Separation | Deleting the first j moves of a node's path moves the node by exactly \|3 p_u - q_u\|, where u is the node those j moves reach (2 or 4 for a single move); hence a*a' + alpha^2 is a perfect square and the one-move tail yields a factor of a. |
 | [T21](theorems/T21-grandchild-grid.md) | Grandchild Grid | Applying T18 at a node and again at each child places the nine grandchildren on a 3x3 grid whose rows are the children's T18 triangles, whose columns are copies of the node's own T18 triangle, and whose 2x2 blocks all have equal diagonals given by linear forms in a, b, c. |
+| [T22](theorems/T22-common-suffix-determinant-lattice-fingerprint.md) | Common-Suffix Determinant and Lattice Fingerprint | The nine depth-two prefixes retain their signed pairwise determinants up to one global suffix sign, generate the same-parity lattice, and satisfy Plucker identities. |
+| [T23](theorems/T23-synthetic-tail-reconstruction.md) | Synthetic Common-Tail Reconstruction | For every two-move target prefix, three other shadow descendants linearly reconstruct the common root-tail vector, with an exact T19 separation. |
+| [T24](theorems/T24-common-suffix-quadratic-form.md) | Common-Suffix Quadratic Form | A common suffix defines a binary quadratic form of discriminant one; a target and root-tail product determine it uniquely when the tail product is known. |
 
 Each ID links to its statement in [`theorems/`](theorems/). Its proof has the same file name
 in [`proofs/`](proofs/), and its test is `tests/test_tNN_*.py`.
