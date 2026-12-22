@@ -3,7 +3,7 @@ id: T10
 type: theorem
 title: Generalized Modular Orbit Decomposition
 depends_on: [T09]
-variables: [M, omega_comp_i, O_M, O_omega_comp_i, Phi]
+variables: [M, v_0, w, G_w, omega_comp_i, O_M, O_omega_comp_i, Phi]
 ---
 
 ## Summary
@@ -15,7 +15,7 @@ variables: [M, omega_comp_i, O_M, O_omega_comp_i, Phi]
 - Let M be an odd integer with M = pi_1^k_1 * ... * pi_n^k_n, where the pi_i are distinct primes and k_i >= 1.
 - Let omega_comp_i = pi_i^k_i and let O_(omega_comp_i) = Orbit(omega_comp_i) be the corresponding local reachable orbit.
 - Let v_0 = (1, 9, 3)^T be the root state.
-- For a word w = g_1...g_t in {A, B, C}*, let G_w = G_(g_t) ... G_(g_1); for the empty word, G_w = I.
+- For a word w = g_1...g_t in {A, B, C}*, let G_w = G(g_t) ... G(g_1), where G(g) is the matrix for generator g; for the empty word, G_w = I.
 - Let Phi : O_M -> O_(omega_comp_1) x ... x O_(omega_comp_n) be the CRT projection.
 
 ## Statement
