@@ -48,6 +48,8 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T28](theorems/T28-ac-modular-run-periods-crt.md) | A/C Modular Run Periods and CRT Synchronization | Gives exact factor-pair periods for pure A/C runs and synchronizes chosen local run offsets by CRT without scanning exponents. |
 | [T29](theorems/T29-b-run-modular-periods-generalized-crt.md) | B-Run Modular Periods and Generalized CRT Synchronization | Gives an explicit return-exponent bound, exact pair-period divisor reduction, and compatibility conditions for synchronizing local B-run phases. |
 | [T30](theorems/T30-complete-odd-modulus-orbit.md) | Complete Odd-Modulus Orbit and Unrestricted Residue-Pruning Obstruction | Characterizes the orbit as all primitive pairs for odd moduli, proves exact cardinalities and full CRT products, and formalizes why unrestricted eventual modular residue tests cannot prune a valid prefix. |
+| [T31](theorems/T31-fixed-length-modular-reachability.md) | Fixed-Length Modular Reachability and Saturation Horizon | Proves exact-length reachability saturates after at most twice the modular graph diameter; modular product pruning is confined to shorter, known remaining-depth horizons. |
+| [T32](theorems/T32-logarithmic-maximal-run-bound.md) | Logarithmic Bound on Maximal Generator Runs | Proves every two maximal inverse runs reduce the larger factor by at least 3, bounding the number of runs logarithmically in the known target product. |
 
 Each ID links to its statement in [`theorems/`](theorems/). Its proof has the same file name
 in [`proofs/`](proofs/), and its test is `tests/test_tNN_*.py`.
