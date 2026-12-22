@@ -17,7 +17,8 @@ New validators: `test_t22_common_suffix_determinant_lattice_fingerprint.py`,
 T25 checks exact scalar identities over generated common suffixes. T27 compares closed forms
 and recurrence evaluations with direct transition stepping and checks inverse recovery.
 T28 exhaustively checks the exact A/C pair periods on small rings and verifies CRT synchronization
-of local run offsets.
+of local run offsets. T29 compares B-period divisor reduction with exhaustive cycle walks,
+then tests generalized CRT compatibility and synchronization of local B-run phases.
 
 The T09 and T10 tests are finite computational checks of stronger full-product and
 prime-power-fiber claims for the configured moduli. Passing them is evidence for those

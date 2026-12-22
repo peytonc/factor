@@ -1,7 +1,6 @@
 """Exhaustive checks of B-run modular periods and generalized CRT phases."""
 from __future__ import annotations
 
-from itertools import combinations
 from math import gcd, lcm
 
 from checker import Checker

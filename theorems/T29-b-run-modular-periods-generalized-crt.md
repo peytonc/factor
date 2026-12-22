@@ -2,7 +2,7 @@
 id: T29
 type: theorem
 title: B-Run Modular Periods and Generalized CRT Synchronization
-depends_on: [T01, T09, T10, T27, T28]
+depends_on: [T01, T27, T28]
 variables: [H, n, z, ell, e, E_ell, U_n, tau_n, r_i]
 ---
 
@@ -19,7 +19,7 @@ H = [[0, 1],
      [1, 2]].
 ```
 
-Thus B^k z is the pair after k consecutive B moves. Equivalently, if x_0=p, x_1=q and x_(j+2)=2*x_(j+1)+x_j, then B^k(p,q)=(x_k,x_(k+1)).
+The determinant of H is -1, so it is invertible modulo every n. Thus B^k z is the pair after k consecutive B moves. Equivalently, if x_0=p, x_1=q and x_(j+2)=2*x_(j+1)+x_j, then B^k(p,q)=(x_k,x_(k+1)).
 
 For n >= 2, define the starting-pair period
 
