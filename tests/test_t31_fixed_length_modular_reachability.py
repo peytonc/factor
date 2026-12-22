@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
-from itertools import product
-from math import gcd, prod
+from math import gcd
 
 from checker import Checker
 
