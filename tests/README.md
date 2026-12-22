@@ -16,8 +16,9 @@ New validators: `test_t22_common_suffix_determinant_lattice_fingerprint.py`,
 `test_t29_b_run_modular_periods_generalized_crt.py`,
 `test_t30_complete_odd_modulus_orbit.py`,
 `test_t31_fixed_length_modular_reachability.py`, and
-`test_t32_logarithmic_maximal_run_bound.py`, and
-`test_t33_monotone_height_potential_pruning.py`.
+`test_t32_logarithmic_maximal_run_bound.py`,
+`test_t33_monotone_height_potential_pruning.py`, and
+`test_t34_four_run_modular_reachability_saturation.py`.
 T25 checks exact scalar identities over generated common suffixes. T27 compares closed forms
 and recurrence evaluations with direct transition stepping and checks inverse recovery.
 T28 exhaustively checks the exact A/C pair periods on small rings and verifies CRT synchronization
@@ -28,6 +29,7 @@ cardinality and CRT product formulas, and tests unrestricted modular continuatio
 T31 checks exact-depth saturation, the self-loop diameter bound, and short-horizon product pruning.
 T32 exhaustively checks maximal inverse-run decomposition, two-run contraction, logarithmic run-count bounds, and forward reconstruction.
 T33 checks monotonicity of the integer height potential, the odd-leg growth lower bound, and the combined height-aware modular pruning example.
+T34 exhaustively checks all primitive source/target pairs on small odd rings, verifies the CRT-synchronized four-run construction on larger composites, and checks identity-run padding for exact run counts beyond four.
 
 The T09 and T10 tests retain finite-modulus regression checks for the full-product and
 prime-power-fiber claims. Their arbitrary-modulus proofs are supplied by T30; the finite
@@ -50,6 +52,7 @@ pytest tests/test_t30_complete_odd_modulus_orbit.py
 pytest tests/test_t31_fixed_length_modular_reachability.py
 pytest tests/test_t32_logarithmic_maximal_run_bound.py
 pytest tests/test_t33_monotone_height_potential_pruning.py
+pytest tests/test_t34_four_run_modular_reachability_saturation.py
 pytest -k "t05 or t09"                    # a subset
 pytest -k "t25 or t27 or t28 or t29"
 ```

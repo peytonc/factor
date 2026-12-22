@@ -51,6 +51,7 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T31](theorems/T31-fixed-length-modular-reachability.md) | Fixed-Length Modular Reachability and Saturation Horizon | Proves exact-length reachability saturates after at most twice the modular graph diameter; modular product pruning is confined to shorter, known remaining-depth horizons. |
 | [T32](theorems/T32-logarithmic-maximal-run-bound.md) | Logarithmic Bound on Maximal Generator Runs | Proves every two maximal inverse runs reduce the larger factor by at least 3, bounding the number of runs logarithmically in the known target product. |
 | [T33](theorems/T33-monotone-height-potential-pruning.md) | Monotone Height Potential and Depth-Free Modular Prefix Pruning | Establishes a monotone integer height potential, bounds remaining moves using the known target product, and combines that bound with T31 for safe modular prefix pruning without knowing the target depth. |
+| [T34](theorems/T34-four-run-modular-reachability-saturation.md) | Four-Run Modular Reachability Saturation | Proves every primitive pair residue can reach every other in exactly four C-A-C-A runs modulo odd M, so modular run reachability saturates from four runs onward. |
 
 Each ID links to its statement in [`theorems/`](theorems/). Its proof has the same file name
 in [`proofs/`](proofs/), and its test is `tests/test_tNN_*.py`.
