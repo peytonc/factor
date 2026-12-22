@@ -1,6 +1,8 @@
 """Checks T24's discriminant-one form and three-value reconstruction data."""
 from __future__ import annotations
 
+from itertools import combinations
+
 from checker import Checker
 from core import walk_pq
 
@@ -9,6 +11,14 @@ PREFIXES = ("AA", "AB", "AC", "BA", "BB", "BC", "CA", "CB", "CC")
 
 def det(x, y):
     return x[0] * y[1] - x[1] * y[0]
+
+
+def det3(m):
+    return (
+        m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+    )
 
 
 def eval_form(coeff, x, y):
@@ -21,7 +31,6 @@ def test_t24(cfg):
     rng = cfg.rng("t24")
     for _ in range(cfg.trials):
         suffix = "".join(rng.choice("ABC") for _ in range(rng.randint(0, cfg.depth + 3)))
-        # Recover the 2x2 suffix matrix from its action on the standard basis.
         col1 = walk_pq(suffix, (1, 0))
         col2 = walk_pq(suffix, (0, 1))
         a, c = col1
@@ -47,6 +56,17 @@ def test_t24(cfg):
             chk.check(
                 eval_form(coeff, *plus) == N + m + 2 * S,
                 f"sum-point form evaluation failed for {prefix}, {suffix}",
+            )
+            x1, y1 = u
+            x2, y2 = root
+            eval_matrix = (
+                (x1*x1, x1*y1, y1*y1),
+                (x2*x2, x2*y2, y2*y2),
+                ((x1+x2)**2, (x1+x2)*(y1+y2), (y1+y2)**2),
+            )
+            chk.check(
+                abs(det3(eval_matrix)) == abs(det(u, root)) ** 3,
+                f"evaluation determinant identity failed for {prefix}",
             )
             chk.check(det(u, root) != 0, f"evaluation points dependent for {prefix}")
     chk.finalize()
