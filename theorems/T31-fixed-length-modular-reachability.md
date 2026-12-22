@@ -14,21 +14,21 @@ variables: [M, U_M, G_M, Delta_M, e, R_M, d, r, eta_M, N]
 
 Let \(M\ge3\) be odd, and let \(U_M\) be the primitive residue-pair set from T30. Regard \(U_M\) as a directed graph whose edges are
 
-\`\`\`
+```
 (p,q) -> A(p,q), B(p,q), C(p,q) (mod M).
-\`\`\`
+```
 
 For \(u\in U_M\) and \(d\ge0\), define the exact-length reachable set
 
-\`\`\`
+```
 R_(M,d)(u) = { G_w u : w in {A,B,C}*, |w|=d }.
-\`\`\`
+```
 
 Let \(\Delta_M\) be the directed diameter of this graph, namely the maximum, over all ordered pairs \(u,v\in U_M\), of the length of a shortest directed path from \(u\) to \(v\). Define
 
-\`\`\`
+```
 eta_M = 2 Delta_M.
-\`\`\`
+```
 
 The root pair is \(r=(1,3)\), and let \(e=(0,1)\) denote the axis pair.
 
@@ -36,38 +36,38 @@ The root pair is \(r=(1,3)\), and let \(e=(0,1)\) denote the axis pair.
 
 **(a) Aperiodicity by an explicit self-loop.** The pair \(e=(0,1)\) belongs to \(U_M\), and
 
-\`\`\`
+```
 A(e) = e.
-\`\`\`
+```
 
 Thus the directed graph is strongly connected by T30 and contains a self-loop.
 
 **(b) Exact-length saturation.** For every \(u,v\in U_M\) and every integer \(d\ge\eta_M\), there exists a word \(W\in\{A,B,C\}^*\) of exactly \(d\) letters such that
 
-\`\`\`
+```
 W(u) = v (mod M).
-\`\`\`
+```
 
 Equivalently,
 
-\`\`\`
+```
 R_(M,d)(u) = U_M    for every u in U_M and d >= eta_M.
-\`\`\`
+```
 
 In particular, the root exact-depth orbit is the entire modular orbit at every depth \(d\ge\eta_M\), not merely at some sufficiently large depths.
 
 **(c) Explicit finite upper bound.** A shortest directed path in a graph with \(|U_M|\) vertices has length at most \(|U_M|-1\). By T30,
 
-\`\`\`
+```
 |U_M| = J_2(M)
       = product_(ell^e || M) (ell^(2e) - ell^(2e-2)),
-\`\`\`
+```
 
 where \(J_2\) is the second Jordan totient function. Hence
 
-\`\`\`
+```
 eta_M <= 2 (J_2(M) - 1).
-\`\`\`
+```
 
 This is a general finite bound, not a claim that it is sharp. The actual saturation depth can be much smaller.
 
@@ -79,15 +79,15 @@ For a finite collection of odd moduli \(m_1,\ldots,m_s\), combine them into \(M=
 
 **(e) Useful short-horizon test.** For \(d<\eta_M\), define the set of odd-leg residues reachable from prefix \(u\) in exactly \(d\) moves:
 
-\`\`\`
+```
 P_(M,d)(u) = { p*q mod M : (p,q) in R_(M,d)(u) }.
-\`\`\`
+```
 
 If the known target odd leg \(N\) satisfies
 
-\`\`\`
+```
 N mod M not in P_(M,d)(u),
-\`\`\`
+```
 
 then the prefix cannot reach the target in the specified number of remaining moves and may be safely pruned.
 
