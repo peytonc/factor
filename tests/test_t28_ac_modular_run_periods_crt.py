@@ -121,7 +121,7 @@ def test_t28():
                     None,
                 )
                 chk.check(
-                    candidate if candidate <= upper else None == brute,
+                    (candidate if candidate <= upper else None) == brute,
                     f"interval membership formula failed for {residue} mod {period}",
                 )
     chk.finalize()
