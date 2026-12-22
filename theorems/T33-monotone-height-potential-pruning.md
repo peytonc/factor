@@ -14,68 +14,68 @@ variables: [p, q, a, N, H, r_max, M, eta_M, P]
 
 For a factor pair \(1\le p<q\), define
 
-\`\`\`
+```
 H(p,q) = min(p^2, q*(q-p)).
 a(p,q) = p*q.
-\`\`\`
+```
 
 Let \(N\) be the known target odd leg. For a candidate prefix with current pair \((p,q)\) and \(a=pq\le N\), define its height-based remaining-depth bound
 
-\`\`\`
+```
 r_max(p,q;N) = floor((N-pq)/(2*H(p,q))).
-\`\`\`
+```
 
 For an odd modulus \(M\), let \(\eta_M=2\Delta_M\) be the certified exact-length saturation horizon from T31. A larger certified upper bound, such as \(2(J_2(M)-1)\), may be used in place of \(\eta_M\).
 
 For a prefix residue \(u=(p,q)\bmod M\), define
 
-\`\`\`
+```
 P_(M,<=R)(u) =
   { x*y mod M :
       (x,y) = G_w(u) for some word w with |w| <= R }.
-\`\`\`
+```
 
 ## Statement
 
 **(a) Monotonicity of the height potential.** For each \(G\in\{A,B,C\}\),
 
-\`\`\`
+```
 H(G(p,q)) >= H(p,q).
-\`\`\`
+```
 
 **(b) Minimum odd-leg growth.** The one-step odd-leg increments are
 
-\`\`\`
+```
 a(A(p,q)) - a(p,q) = 2*p^2,
 a(B(p,q)) - a(p,q) = 2*q^2,
 a(C(p,q)) - a(p,q) = 2*q*(q-p).
-\`\`\`
+```
 
 Consequently, every generator satisfies
 
-\`\`\`
+```
 a(G(p,q)) - a(p,q) >= 2*H(p,q).
-\`\`\`
+```
 
 **(c) Remaining-depth bound.** For every continuation word \(W\) of length \(r\),
 
-\`\`\`
+```
 a(W(p,q)) >= p*q + 2*r*H(p,q).
-\`\`\`
+```
 
 Therefore, if a descendant has odd leg exactly \(N\), its remaining depth necessarily satisfies
 
-\`\`\`
+```
 r <= r_max(p,q;N).
-\`\`\`
+```
 
 If \(pq>N\), the prefix can be discarded immediately by monotonicity.
 
 **(d) Depth-free modular pruning criterion.** Suppose \(pq\le N\), \(M\) is odd, and \(r_{\max}<\eta_M\). If
 
-\`\`\`
+```
 N mod M not in P_(M,<=r_max)((p,q) mod M),
-\`\`\`
+```
 
 then the candidate prefix cannot have any descendant whose odd leg is \(N\), and may be safely pruned.
 
