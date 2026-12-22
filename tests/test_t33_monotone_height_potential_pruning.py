@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+from math import gcd
 
 from checker import Checker
 
@@ -115,7 +116,6 @@ def test_t33() -> None:
     checked = 0
     for p in range(1, 152, 2):
         for q in range(p + 2, 502, 2):
-            from math import gcd
             if gcd(p, q) != 1:
                 continue
             h = height_potential(p, q)
