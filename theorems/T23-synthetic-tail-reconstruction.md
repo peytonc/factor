@@ -2,7 +2,7 @@
 id: T23
 type: theorem
 title: Synthetic Common-Tail Reconstruction
-depends_on: [T01, T19, T20, T22]
+depends_on: [T01, T19]
 variables: [u_X, z_X, W, r, alpha_X]
 ---
 
@@ -53,7 +53,9 @@ N*m + alpha_X^2 = S^2,
 S = (p_X q_r' + q_X p_r')/2,
 ```
 
-where `z_X=(p_X,q_X)` and `C_X=(p_r',q_r')`. Thus the T19/T20 square identity applies to the synthetic tail.
+where `z_X=(p_X,q_X)` and `C_X=(p_r',q_r')`. Thus the T19 shadow-separation identity applies to the synthetic tail.
+
+**(d) Vector-level scope.** The reconstruction in (a) is an identity between complete two-component factor-pair vectors. It does not imply that the root-tail product m can be reconstructed from the three corresponding scalar products alone: taking the product of two coordinates is nonlinear, and no such scalar-only reconstruction is asserted here.
 
 ## Example
 
