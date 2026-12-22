@@ -83,7 +83,7 @@ r_i = r_j (mod gcd(tau_i,tau_j))
 
 for every pair i,j. When compatible, k is unique modulo lcm_i tau_i. When incompatible, no single global B-run exponent realizes all requested local phases.
 
-**(f) Interval test.** Let k_0 be the least nonnegative generalized-CRT solution and T=lcm_i tau_i. The least exponent k >= L in that class is
+**(f) Interval test.** Let k_0 be the least nonnegative generalized-CRT solution and T=lcm_i tau_i. For integer bounds 0 <= L <= U, the least (nonnegative) exponent k >= L in that class is
 
 ```
 k_min = L + ((k_0-L) mod T).
