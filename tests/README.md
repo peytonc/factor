@@ -27,9 +27,9 @@ cardinality and CRT product formulas, and tests unrestricted modular continuatio
 T31 checks exact-depth saturation, the self-loop diameter bound, and short-horizon product pruning.
 T32 exhaustively checks maximal inverse-run decomposition, two-run contraction, logarithmic run-count bounds, and forward reconstruction.
 
-The T09 and T10 tests are finite computational checks of stronger full-product and
-prime-power-fiber claims for the configured moduli. Passing them is evidence for those
-examples only; it does not establish the corresponding statements for arbitrary moduli.
+The T09 and T10 tests retain finite-modulus regression checks for the full-product and
+prime-power-fiber claims. Their arbitrary-modulus proofs are supplied by T30; the finite
+tests provide regression coverage rather than the general proof.
 
 ## Running
 
