@@ -12,48 +12,48 @@ Write \(H(p,q)=\min(X,Y)\), where \(X=p^2\) and \(Y=q(q-p)\).
 
 For A,
 
-\`\`\`
+```
 A(p,q) = (p, q+2p).
-\`\`\`
+```
 
 The first candidate for the minimum remains \(p^2\), while
 
-\`\`\`
+```
 (q+2p)((q+2p)-p) - q(q-p)
 = (q+2p)(q+p) - q(q-p)
 = 4*p*q + 2*p^2
 > 0.
-\`\`\`
+```
 
 Thus both entries defining H after A are at least their respective entries before A, so H does not decrease.
 
 For B,
 
-\`\`\`
+```
 B(p,q) = (q, 2q+p).
-\`\`\`
+```
 
 The new two entries are
 
-\`\`\`
+```
 q^2
 (2q+p)((2q+p)-q) = (2q+p)(q+p).
-\`\`\`
+```
 
 Since \(q>p>0\), the first is greater than \(p^2\), and the second is greater than \(q(q-p)\). Hence H does not decrease.
 
 For C,
 
-\`\`\`
+```
 C(p,q) = (q, 2q-p).
-\`\`\`
+```
 
 The new two entries are
 
-\`\`\`
+```
 q^2
 (2q-p)((2q-p)-q) = (2q-p)(q-p).
-\`\`\`
+```
 
 Again \(q^2>p^2\), and \(2q-p>q\), so the second entry is greater than \(q(q-p)\). Thus H does not decrease under C either.
 
@@ -61,11 +61,11 @@ Again \(q^2>p^2\), and \(2q-p>q\), so the second entry is greater than \(q(q-p)\
 
 Directly from the three factor-pair transitions,
 
-\`\`\`
+```
 a(A(p,q)) = p*(q+2p) = p*q + 2*p^2,
 a(B(p,q)) = q*(2q+p) = p*q + 2*q^2,
 a(C(p,q)) = q*(2q-p) = p*q + 2*q*(q-p).
-\`\`\`
+```
 
 By definition, \(H(p,q)\le p^2\) and \(H(p,q)\le q(q-p)\). Also \(q^2\ge p^2\ge H(p,q)\). Every increment is therefore at least \(2H(p,q)\).
 
@@ -73,15 +73,15 @@ By definition, \(H(p,q)\le p^2\) and \(H(p,q)\le q(q-p)\). Also \(q^2\ge p^2\ge 
 
 Let a continuation have successive states \((p_j,q_j)\), for \(j=0,\ldots,r\), with \((p_0,q_0)=(p,q)\). By part (a),
 
-\`\`\`
+```
 H(p_j,q_j) >= H(p,q)
-\`\`\`
+```
 
 at every step. By part (b), each one-step odd-leg increment is at least \(2H(p_j,q_j)\), hence at least \(2H(p,q)\). Summing the r increments gives
 
-\`\`\`
+```
 a(p_r,q_r) - p*q >= 2*r*H(p,q).
-\`\`\`
+```
 
 If the terminal odd leg equals \(N\), rearranging gives \(r\le(N-pq)/(2H(p,q))\), and integrality gives the stated floor bound. If \(pq>N\), every descendant has a still larger odd leg, so it cannot be the target.
 
