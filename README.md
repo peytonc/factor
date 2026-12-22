@@ -27,8 +27,8 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T06](theorems/T06-modular-orbit-graph.md) | Modular Orbit Graph (Finite State Machine) | The modular state graph is strongly connected because the generators are invertible permutations of a finite space; hence no residue test modulo any M that leaves the number of remaining moves free can rule out a prefix. |
 | [T07](theorems/T07-prime-axis-alignment.md) | Prime Modular Axis Alignment | For prime M, a zero odd-leg residue holds iff exactly one factor (p or q) is congruent to zero. |
 | [T08](theorems/T08-prime-orbit-cardinality.md) | Prime Modular Orbit Cardinality | Gives exact state counts per odd-leg residue class in the prime modular orbit. |
-| [T09](theorems/T09-squarefree-orbit-decomposition.md) | Square-Free Modular Orbit Decomposition | CRT identifies the global orbit with the synchronized same-word orbit in the product of prime state spaces; full-product surjectivity is not established. |
-| [T10](theorems/T10-generalized-orbit-decomposition.md) | Generalized Modular Orbit Decomposition | Extends the synchronized CRT description to prime-power components; uniform prime-power fiber and full-product claims remain unproved. |
+| [T09](theorems/T09-squarefree-orbit-decomposition.md) | Square-Free Modular Orbit Decomposition | CRT identifies the global orbit with the synchronized same-word orbit in the product of prime state spaces; T30 proves that this synchronized subset is the full Cartesian product. |
+| [T10](theorems/T10-generalized-orbit-decomposition.md) | Generalized Modular Orbit Decomposition | Extends the synchronized CRT description to prime-power components; T30 proves full-product surjectivity and the predicted uniform prime-power fibers. |
 | [T11](theorems/T11-sibling-divergence.md) | Sibling Divergence | The difference between sibling children is strictly linear in the parent's odd leg (B vs C) or even leg (B vs A). |
 | [T12](theorems/T12-path-bc-congruence.md) | Path B/C Modular Congruence | A B<->C swap keeps every descendant congruent to the key path modulo 2*a_parent. |
 | [T13](theorems/T13-path-ab-congruence.md) | Path A/B Modular Congruence | An A<->B swap keeps every descendant congruent to the key path modulo 2*b_parent. |
@@ -47,6 +47,7 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T27](theorems/T27-pure-generator-run-algebra.md) | Pure-Generator Run Algebra | Gives exact A/C run formulas and inverses, plus the B-run recurrence and uniqueness of its run length. |
 | [T28](theorems/T28-ac-modular-run-periods-crt.md) | A/C Modular Run Periods and CRT Synchronization | Gives exact factor-pair periods for pure A/C runs and synchronizes chosen local run offsets by CRT without scanning exponents. |
 | [T29](theorems/T29-b-run-modular-periods-generalized-crt.md) | B-Run Modular Periods and Generalized CRT Synchronization | Gives an explicit return-exponent bound, exact pair-period divisor reduction, and compatibility conditions for synchronizing local B-run phases. |
+| [T30](theorems/T30-complete-odd-modulus-orbit.md) | Complete Odd-Modulus Orbit and Unrestricted Residue-Pruning Obstruction | Characterizes the orbit as all primitive pairs for odd moduli, proves exact cardinalities and full CRT products, and formalizes why unrestricted eventual modular residue tests cannot prune a valid prefix. |
 
 Each ID links to its statement in [`theorems/`](theorems/). Its proof has the same file name
 in [`proofs/`](proofs/), and its test is `tests/test_tNN_*.py`.
