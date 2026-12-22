@@ -12,7 +12,8 @@ says how its theorem is checked; the theorem itself is stated only in `theorems/
 New validators: `test_t22_common_suffix_determinant_lattice_fingerprint.py`,
 `test_t23_synthetic_tail_reconstruction.py`, `test_t24_common_suffix_quadratic_form.py`,
 `test_t25_scalar_shadow_interpolation.py`, `test_t27_pure_generator_run_algebra.py`,
-and `test_t28_ac_modular_run_periods_crt.py`.
+`test_t28_ac_modular_run_periods_crt.py`, and
+`test_t29_b_run_modular_periods_generalized_crt.py`.
 T25 checks exact scalar identities over generated common suffixes. T27 compares closed forms
 and recurrence evaluations with direct transition stepping and checks inverse recovery.
 T28 exhaustively checks the exact A/C pair periods on small rings and verifies CRT synchronization
@@ -34,6 +35,7 @@ pytest --seed 12345                       # different reproducible RNG stream
 pytest tests/test_t17_multiswap_differential.py   # a single theorem in isolation
 pytest tests/test_t25_scalar_shadow_interpolation.py
 pytest tests/test_t28_ac_modular_run_periods_crt.py
+pytest tests/test_t29_b_run_modular_periods_generalized_crt.py
 pytest -k "t05 or t09"                    # a subset
-pytest -k "t25 or t27 or t28"
+pytest -k "t25 or t27 or t28 or t29"
 ```

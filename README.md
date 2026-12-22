@@ -46,6 +46,7 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T25](theorems/T25-scalar-shadow-interpolation.md) | Scalar Shadow Interpolation | Reconstructs the root-tail quadratic-form value from three shadow products using exact, suffix-independent rational coefficients. |
 | [T27](theorems/T27-pure-generator-run-algebra.md) | Pure-Generator Run Algebra | Gives exact A/C run formulas and inverses, plus the B-run recurrence and uniqueness of its run length. |
 | [T28](theorems/T28-ac-modular-run-periods-crt.md) | A/C Modular Run Periods and CRT Synchronization | Gives exact factor-pair periods for pure A/C runs and synchronizes chosen local run offsets by CRT without scanning exponents. |
+| [T29](theorems/T29-b-run-modular-periods-generalized-crt.md) | B-Run Modular Periods and Generalized CRT Synchronization | Gives an explicit return-exponent bound, exact pair-period divisor reduction, and compatibility conditions for synchronizing local B-run phases. |
 
 Each ID links to its statement in [`theorems/`](theorems/). Its proof has the same file name
 in [`proofs/`](proofs/), and its test is `tests/test_tNN_*.py`.
