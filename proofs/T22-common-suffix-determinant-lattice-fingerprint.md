@@ -27,4 +27,4 @@ Modulo 2, each factor-pair generator is either the identity or the coordinate sw
 
 **(c)** This follows from (a), because multiplication of every determinant by the common sign det(W) leaves their gcd of absolute values unchanged.
 
-**(d)** The Plucker relation is the two-dimensional determinant identity for four vectors. For example, writing each vector as a column in Z^2 and expanding the three products gives cancellation term by term. The transformed vectors are also in Z^2, so the same identity applies.
+**(d)** The Plucker relation is the two-dimensional determinant identity for four vectors. Expanding the three products gives cancellation term by term. It therefore holds for the nine prefix vectors and for their images under W. This identity is universal for rank-two configurations and does not add a separate Berggren-specific restriction.
