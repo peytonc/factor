@@ -12,13 +12,16 @@ says how its theorem is checked; the theorem itself is stated only in `theorems/
 New validators: `test_t22_common_suffix_determinant_lattice_fingerprint.py`,
 `test_t23_synthetic_tail_reconstruction.py`, `test_t24_common_suffix_quadratic_form.py`,
 `test_t25_scalar_shadow_interpolation.py`, `test_t27_pure_generator_run_algebra.py`,
-`test_t28_ac_modular_run_periods_crt.py`, and
-`test_t29_b_run_modular_periods_generalized_crt.py`.
+`test_t28_ac_modular_run_periods_crt.py`,
+`test_t29_b_run_modular_periods_generalized_crt.py`, and
+`test_t30_complete_odd_modulus_orbit.py`.
 T25 checks exact scalar identities over generated common suffixes. T27 compares closed forms
 and recurrence evaluations with direct transition stepping and checks inverse recovery.
 T28 exhaustively checks the exact A/C pair periods on small rings and verifies CRT synchronization
 of local run offsets. T29 compares B-period divisor reduction with exhaustive cycle walks,
 then tests generalized CRT compatibility and synchronization of local B-run phases.
+T30 compares the modular pair orbit with all primitive residue pairs, checks state fibers,
+cardinality and CRT product formulas, and tests unrestricted modular continuation for odd and even moduli.
 
 The T09 and T10 tests are finite computational checks of stronger full-product and
 prime-power-fiber claims for the configured moduli. Passing them is evidence for those
@@ -37,6 +40,7 @@ pytest tests/test_t17_multiswap_differential.py   # a single theorem in isolatio
 pytest tests/test_t25_scalar_shadow_interpolation.py
 pytest tests/test_t28_ac_modular_run_periods_crt.py
 pytest tests/test_t29_b_run_modular_periods_generalized_crt.py
+pytest tests/test_t30_complete_odd_modulus_orbit.py
 pytest -k "t05 or t09"                    # a subset
 pytest -k "t25 or t27 or t28 or t29"
 ```
