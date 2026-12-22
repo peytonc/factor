@@ -2,13 +2,13 @@
 id: T22
 type: theorem
 title: Common-Suffix Determinant and Lattice Fingerprint
-depends_on: [T01, T19]
+depends_on: [T01]
 variables: [u_i, z_i, W, D_ij, L]
 ---
 
 ## Summary
 
-> The nine depth-two prefix factor pairs have a signed pairwise-determinant matrix that is preserved by every common Berggren suffix up to one global sign. They generate the full same-parity lattice, and their signed determinants satisfy the Plucker relations.
+> The nine depth-two prefix factor pairs have a signed pairwise-determinant matrix that is preserved by every common Berggren suffix up to one global sign. They generate the full same-parity lattice. Their determinants also satisfy the universal Plucker relations for rank-two configurations.
 
 ## Definitions
 
@@ -44,13 +44,17 @@ where `det(W) in {+1,-1}`. Thus the entire signed determinant matrix is preserve
 
 **(c) Determinant gcd.** The gcd of all pairwise determinants is exactly 2, before and after every common suffix.
 
-**(d) Plucker relations.** For any four indices i,j,k,l, the signed determinants satisfy
+**(d) Plucker identity (universal rank-two relation).** For any four indices i,j,k,l, the signed determinants satisfy
 
 ```
 D_ij D_kl - D_ik D_jl + D_il D_jk = 0.
 ```
 
-The same identity holds for the transformed determinant matrix.
+The same identity holds for the transformed determinant matrix. This relation is a general identity for any four vectors in two dimensions; it is included as a consistency relation, not as a Berggren-specific restriction.
+
+## Remarks
+
+The project-specific content is the explicit determinant fingerprint and its integral-lattice consequence. Projective cross-ratios are also preserved by a common suffix, but they do not replace this integer-valued fingerprint: projective invariants discard the chosen integral representatives and the lattice-index information.
 
 ## Example
 
