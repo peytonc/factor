@@ -1,5 +1,4 @@
-"""Checks T10 for every configured prime power (including uniform Hensel fibres) and
-every configured mixed odd modulus."""
+"""Finite computational checks of the stronger prime-power and mixed-modulus claims."""
 from __future__ import annotations
 
 from collections import Counter

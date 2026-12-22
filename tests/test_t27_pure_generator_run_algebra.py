@@ -25,7 +25,14 @@ def test_t27(cfg):
         a_pair = (p, q + 2 * k * p)
         chk.check(a_pair == walk_pq("A" * k, (p, q)), "A closed form disagrees with direct steps")
         n_a = a_pair[0] * a_pair[1]
-        chk.check(n_a - p * q == 2 * k * p * p, "A inverse identity failed")
+        a_numerator = n_a - p * q
+        a_denominator = 2 * p * p
+        chk.check(
+            a_numerator >= 0
+            and a_numerator % a_denominator == 0
+            and a_numerator // a_denominator == k,
+            "A inverse failed to recover the run length",
+        )
 
         d = q - p
         c_pair = (p + k * d, q + k * d)
