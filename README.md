@@ -27,8 +27,8 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T06](theorems/T06-modular-orbit-graph.md) | Modular Orbit Graph (Finite State Machine) | The modular state graph is strongly connected because the generators are invertible permutations of a finite space; hence no residue test modulo any M that leaves the number of remaining moves free can rule out a prefix. |
 | [T07](theorems/T07-prime-axis-alignment.md) | Prime Modular Axis Alignment | For prime M, a zero odd-leg residue holds iff exactly one factor (p or q) is congruent to zero. |
 | [T08](theorems/T08-prime-orbit-cardinality.md) | Prime Modular Orbit Cardinality | Gives exact state counts per odd-leg residue class in the prime modular orbit. |
-| [T09](theorems/T09-squarefree-orbit-decomposition.md) | Square-Free Modular Orbit Decomposition | For square-free M, the orbit is isomorphic to the Cartesian product of its prime orbits (CRT). |
-| [T10](theorems/T10-generalized-orbit-decomposition.md) | Generalized Modular Orbit Decomposition | Generalizes the decomposition to prime-power (Hensel-lifted) atomic moduli for any odd M. |
+| [T09](theorems/T09-squarefree-orbit-decomposition.md) | Square-Free Modular Orbit Decomposition | CRT identifies the global orbit with the synchronized same-word orbit in the product of prime state spaces; full-product surjectivity is not established. |
+| [T10](theorems/T10-generalized-orbit-decomposition.md) | Generalized Modular Orbit Decomposition | Extends the synchronized CRT description to prime-power components; uniform prime-power fiber and full-product claims remain unproved. |
 | [T11](theorems/T11-sibling-divergence.md) | Sibling Divergence | The difference between sibling children is strictly linear in the parent's odd leg (B vs C) or even leg (B vs A). |
 | [T12](theorems/T12-path-bc-congruence.md) | Path B/C Modular Congruence | A B<->C swap keeps every descendant congruent to the key path modulo 2*a_parent. |
 | [T13](theorems/T13-path-ab-congruence.md) | Path A/B Modular Congruence | An A<->B swap keeps every descendant congruent to the key path modulo 2*b_parent. |
@@ -43,6 +43,8 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T22](theorems/T22-common-suffix-determinant-lattice-fingerprint.md) | Common-Suffix Determinant and Lattice Fingerprint | The nine depth-two prefixes retain their signed pairwise determinants up to one global suffix sign and generate the same-parity lattice; their Plucker identities are the universal rank-two determinant relations. |
 | [T23](theorems/T23-synthetic-tail-reconstruction.md) | Synthetic Common-Tail Reconstruction | For every two-move target prefix, three other complete shadow vectors linearly reconstruct the common root-tail vector, with an exact T19 separation; this does not imply scalar-product reconstruction. |
 | [T24](theorems/T24-common-suffix-quadratic-form.md) | Common-Suffix Quadratic Form and Factor Separation | The two rows of a common suffix factor a discriminant-one quadratic form; the target and tail products determine it, and the row cross-products yield a GCD factor split under the stated coprimality condition. |
+| [T25](theorems/T25-scalar-shadow-interpolation.md) | Scalar Shadow Interpolation | Reconstructs the root-tail quadratic-form value from three shadow products using exact, suffix-independent rational coefficients. |
+| [T27](theorems/T27-pure-generator-run-algebra.md) | Pure-Generator Run Algebra | Gives exact A/C run formulas and inverses, plus the B-run recurrence and uniqueness of its run length. |
 
 Each ID links to its statement in [`theorems/`](theorems/). Its proof has the same file name
 in [`proofs/`](proofs/), and its test is `tests/test_tNN_*.py`.

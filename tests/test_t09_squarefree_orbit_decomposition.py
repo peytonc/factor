@@ -1,4 +1,4 @@
-"""Checks T09 for every configured square-free modulus."""
+"""Finite computational checks of the stronger full-product conjecture."""
 from __future__ import annotations
 
 from itertools import product as iproduct
