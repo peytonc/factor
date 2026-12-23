@@ -139,12 +139,25 @@ def brent_counted(n: int, rng: Random) -> tuple[int | None, dict[str, int]]:
 
 
 def measured(call):
-    tracemalloc.start()
+    """Measure wall time without tracing, then memory in a separate replay.
+
+    The benchmark callables use deterministic per-method seeds, so replaying
+    them gives the same search path. This avoids tracemalloc distorting the
+    wall-clock measurement. The reported peak remains Python-traced allocation,
+    not total process RSS or FLINT's native allocator usage.
+    """
     start = time.perf_counter()
     answer, extra = call()
     seconds = time.perf_counter() - start
-    _current, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+
+    tracemalloc.start()
+    try:
+        memory_answer, _memory_extra = call()
+        _current, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    if memory_answer != answer:
+        raise RuntimeError("deterministic benchmark replay changed the result")
     return answer, seconds, peak / 1024, extra
 
 
