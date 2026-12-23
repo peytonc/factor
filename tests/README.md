@@ -63,7 +63,11 @@ pytest -k "t25 or t27 or t28 or t29"
 ```
 
 
-The target-only T35 factoring benchmark and exact finite-state dependence
-diagnostics are separate from theorem assertions. See
+The T35 projective algorithm tests also cover modularly primitive residue
+representatives, batched denominator inversion, exact stationary initialization,
+incremental composite-ring discriminants, derivative-GCD recovery from mixed
+batches, and the independent full-projective sampler. The target-only T35
+factoring benchmark and exact finite-state dependence diagnostics are separate
+from theorem assertions. See
 [../benchmarks/README.md](../benchmarks/README.md) for reproducible commands
 and interpretation limits.
