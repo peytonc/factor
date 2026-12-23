@@ -144,6 +144,11 @@ def test_homogeneous_batch_conversion_detects_denominator_factors() -> None:
     assert stats["infinity_samples"] == 2
     assert stats["modular_inversions"] == 1
 
+    # An apparent point at infinity whose numerator is nonunit is not the
+    # common infinity point: its coordinate GCD already exposes a factor.
+    roots, factor = affine_roots_from_pairs([(5, 0)], 35)
+    assert roots is None and factor == 5
+
 
 def test_stationary_and_adaptive_berggren_searches() -> None:
     # Both modes are target-only. Geometric batches avoid assuming that
