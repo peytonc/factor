@@ -146,20 +146,153 @@ def _resolve_block(roots: list[int], n: int) -> Optional[int]:
             or _resolve_cross(left, right, n))
 
 
-def factor_from_batch(roots: Sequence[int], n: int) -> Optional[int]:
+def _flint_context(n: int):
+    """Return an FLINT polynomial context over Z/nZ, or explain the extra."""
+    try:
+        from flint import fmpz_mod_poly_ctx
+    except ImportError as exc:
+        raise RuntimeError(
+            "backend='flint' requires the optional dependency python-flint"
+        ) from exc
+    return fmpz_mod_poly_ctx(n)
+
+
+def _flint_product_tree(roots: Sequence[int], n: int):
+    """Balanced product tree using FLINT multiplication over Z/nZ."""
+    if not roots:
+        raise ValueError("at least one root is required")
+    ctx = _flint_context(n)
+    level = [ctx([(-int(x)) % n, 1]) for x in roots]
+    levels = [level]
+    while len(level) > 1:
+        next_level = []
+        for i in range(0, len(level), 2):
+            next_level.append(
+                level[i] if i + 1 == len(level) else level[i] * level[i + 1]
+            )
+        levels.append(next_level)
+        level = next_level
+    return levels
+
+
+def _flint_multipoint_eval(poly, levels, n: int) -> list[int]:
+    """Evaluate a polynomial at product-tree roots using monic remainders."""
+    values = [0] * len(levels[0])
+
+    def remainder(dividend, divisor):
+        if dividend.degree() < divisor.degree():
+            return dividend
+        # Every divisor is monic. Thus division requires no inversion of a
+        # nonunit coefficient in Z/nZ.
+        return divmod(dividend, divisor)[1]
+
+    def descend(rem, level: int, index: int) -> None:
+        if level == 0:
+            values[index] = int(rem.constant_coefficient()) % n
+            return
+        children = levels[level - 1]
+        left = 2 * index
+        descend(remainder(rem, children[left]), level - 1, left)
+        right = left + 1
+        if right < len(children):
+            descend(remainder(rem, children[right]), level - 1, right)
+
+    root_poly = levels[-1][0]
+    descend(remainder(poly, root_poly), len(levels) - 1, 0)
+    return values
+
+
+def discriminant_mod_flint(roots: Sequence[int], n: int) -> tuple[int, list[int]]:
+    """Compute the split-polynomial discriminant with FLINT over Z/nZ.
+
+    This mirrors discriminant_mod exactly, including duplicate removal and
+    the sign convention, but uses FLINT for polynomial products/remainders.
+    """
+    xs = sorted({int(x) % n for x in roots})
+    if len(xs) < 2:
+        return 1, xs
+    levels = _flint_product_tree(xs, n)
+    polynomial = levels[-1][0]
+    derivative = polynomial.derivative()
+    values = _flint_multipoint_eval(derivative, levels, n)
+    product = 1
+    for value in values:
+        product = product * value % n
+    if (len(xs) * (len(xs) - 1) // 2) & 1:
+        product = -product
+    return product % n, xs
+
+
+def cross_resultant_mod_flint(
+    left: Sequence[int], right: Sequence[int], n: int
+) -> int:
+    """Compute the cross-difference product using FLINT product trees."""
+    if not left or not right:
+        return 1
+    right_tree = _flint_product_tree(right, n)
+    right_polynomial = right_tree[-1][0]
+    left_tree = _flint_product_tree(left, n)
+    values = _flint_multipoint_eval(right_polynomial, left_tree, n)
+    result = 1
+    for value in values:
+        result = result * value % n
+    return result
+
+
+def _resolve_cross_flint(left: list[int], right: list[int],
+                         n: int) -> Optional[int]:
+    if not left or not right:
+        return None
+    g = gcd(cross_resultant_mod_flint(left, right, n), n)
+    if 1 < g < n:
+        return g
+    if g == 1:
+        return None
+    if len(left) == len(right) == 1:
+        raise ArithmeticError("distinct residues collided modulo both factors")
+    if len(left) >= len(right) and len(left) > 1:
+        mid = len(left) // 2
+        return (_resolve_cross_flint(left[:mid], right, n)
+                or _resolve_cross_flint(left[mid:], right, n))
+    mid = len(right) // 2
+    return (_resolve_cross_flint(left, right[:mid], n)
+            or _resolve_cross_flint(left, right[mid:], n))
+
+
+def _resolve_block_flint(roots: list[int], n: int) -> Optional[int]:
+    if len(roots) < 2:
+        return None
+    delta, xs = discriminant_mod_flint(roots, n)
+    g = gcd(delta, n)
+    if 1 < g < n:
+        return g
+    if g == 1:
+        return None
+    mid = len(xs) // 2
+    left, right = xs[:mid], xs[mid:]
+    return (_resolve_block_flint(left, n)
+            or _resolve_block_flint(right, n)
+            or _resolve_cross_flint(left, right, n))
+
+
+def factor_from_batch(
+    roots: Sequence[int], n: int, backend: str = "python"
+) -> Optional[int]:
     """Return a proper factor exposed by an affine projective batch.
 
-    If gcd(discriminant,N)=N, recursively inspect within-block
-    discriminants and cross-resultants. Duplicate residues modulo N are
-    removed because they collide in both prime components and add no split.
+    backend='python' retains the standard-library reference arithmetic.
+    backend='flint' uses fast FLINT polynomial products and monic remainders.
     """
     if n < 9 or n % 2 == 0:
         raise ValueError("expected an odd composite N >= 9")
     xs = sorted({int(x) % n for x in roots})
     if len(xs) < 2:
         return None
-    return _resolve_block(xs, n)
-
+    if backend == "python":
+        return _resolve_block(xs, n)
+    if backend == "flint":
+        return _resolve_block_flint(xs, n)
+    raise ValueError("backend must be 'python' or 'flint'")
 
 def ceil_fourth_root(n: int) -> int:
     r = isqrt(isqrt(n))
