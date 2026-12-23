@@ -19,8 +19,11 @@ import csv
 import itertools
 import json
 import math
+import multiprocessing
+import os
 import platform
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from random import Random
 from statistics import median
@@ -71,14 +74,17 @@ def is_probable_prime(n: int, rng: Random, rounds: int) -> bool:
 
 
 def next_probable_prime(bits: int, rng: Random, rounds: int) -> int:
+    """Sample fresh odd candidates until one passes Miller-Rabin.
+
+    Rejection sampling avoids the prime-gap bias caused by incrementing one
+    random odd candidate until the next probable prime is reached.
+    """
     if bits < 4:
         raise ValueError("prime factor sizes must be at least 4 bits")
     while True:
         candidate = rng.getrandbits(bits) | (1 << (bits - 1)) | 1
-        while candidate.bit_length() == bits:
-            if is_probable_prime(candidate, rng, rounds):
-                return candidate
-            candidate += 2
+        if is_probable_prime(candidate, rng, rounds):
+            return candidate
 
 
 def make_semiprime(
@@ -90,6 +96,94 @@ def make_semiprime(
     while q == p:
         q = next_probable_prime(bits_q, rng, prime_rounds)
     return p * q, p, q
+
+
+def parse_bit_range(value: str) -> tuple[int, int]:
+    try:
+        left, right = value.split(":", 1)
+        minimum, maximum = int(left), int(right)
+    except (ValueError, TypeError) as exc:
+        raise argparse.ArgumentTypeError(
+            "random factor bits must use MIN:MAX syntax, for example 32:48"
+        ) from exc
+    if minimum < 4 or maximum < minimum:
+        raise argparse.ArgumentTypeError(
+            "random factor bit range must satisfy 4 <= MIN <= MAX"
+        )
+    return minimum, maximum
+
+
+def randomized_bit_pair(
+    case_index: int, minimum: int, maximum: int, seed: int,
+) -> tuple[int, int, int, int]:
+    """Return an ordered bit pair from a shuffled, balanced sequence.
+
+    Each ordered pair in [minimum, maximum] x [minimum, maximum] appears
+    exactly once per cycle. Each cycle is independently shuffled, so the
+    workload order is randomized while coverage of size combinations is
+    guaranteed rather than left to random chance.
+    """
+    pairs = [
+        (left, right)
+        for left in range(minimum, maximum + 1)
+        for right in range(minimum, maximum + 1)
+    ]
+    cycle, position = divmod(case_index, len(pairs))
+    Random(seed + cycle * 0xD1B54A32D192ED03).shuffle(pairs)
+    bits_p, bits_q = pairs[position]
+    return bits_p, bits_q, cycle, position
+
+
+def available_cpu_count() -> int:
+    """Respect CPU affinity where available, with a portable fallback."""
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except (AttributeError, OSError):
+        return max(1, os.cpu_count() or 1)
+
+
+def _run_t35_worker(
+    n: int, config: dict[str, Any], algorithm_seed: int,
+    diagnostic_replay: bool,
+) -> dict[str, Any]:
+    """Run one independent T35 configuration in a worker process.
+
+    The worker receives N but never receives either hidden prime factor and
+    never writes to shared files. All CSV writes remain in the parent process.
+    """
+    params = T35Parameters(
+        sampler=config["sampler"],
+        initial_batch=config["initial_batch"],
+        batch_growth=config["batch_growth"],
+        max_sample_multiplier=config["max_sample_multiplier"],
+        max_samples=config["max_samples"],
+        backend=config["backend"],
+        seed=algorithm_seed,
+    )
+    started = time.perf_counter_ns()
+    answer = factorize_t35(n, params)
+    elapsed = (time.perf_counter_ns() - started) / 1e9
+
+    stats: dict[str, int] = {}
+    diagnostic_seconds: Optional[float] = None
+    if diagnostic_replay:
+        diagnostic_started = time.perf_counter_ns()
+        diagnostic_answer = factorize_t35(n, params, stats)
+        diagnostic_seconds = (
+            time.perf_counter_ns() - diagnostic_started
+        ) / 1e9
+        if not same_factorization(answer, diagnostic_answer, n):
+            raise RuntimeError(
+                "timed and diagnostic replays disagreed in worker "
+                f"PID {os.getpid()}"
+            )
+    return {
+        "answer": answer,
+        "seconds": elapsed,
+        "diagnostic_replay_seconds": diagnostic_seconds,
+        "stats": stats,
+        "worker_pid": os.getpid(),
+    }
 
 
 def parse_int_list(value: str, name: str) -> list[int]:
@@ -165,7 +259,14 @@ def read_csv_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-BASELINE_FIELDS = [
+RUN_FIELDS = [
+    "input_mode", "case_index", "factor_bits_min", "factor_bits_max",
+    "random_pair_cycle", "random_pair_position", "run_seed",
+    "prime_rounds", "prime_generation", "worker_count",
+    "available_cpus", "execution_mode",
+]
+
+BASELINE_FIELDS = RUN_FIELDS + [
     "case_id", "scenario", "trial", "case_seed", "N", "N_bits",
     "p_bits", "q_bits", "small_factor_bits", "large_factor_bits",
     "factor_bit_gap", "factor_log2_ratio", "rho_success",
@@ -173,10 +274,10 @@ BASELINE_FIELDS = [
     "rho_iterations", "rho_function_evaluations",
     "rho_modular_multiplications", "rho_gcd_calls", "rho_batches",
     "rho_batch_gcds", "rho_fallback_steps", "rho_fallback_gcds",
-    "python_version", "platform",
+    "python_version", "platform", "baseline_pid",
 ]
 
-RESULT_FIELDS = [
+RESULT_FIELDS = RUN_FIELDS + [
     "case_id", "scenario", "trial", "case_seed", "N", "N_bits",
     "p_bits", "q_bits", "small_factor_bits", "large_factor_bits",
     "factor_bit_gap", "factor_log2_ratio", "config_id", "sampler",
@@ -193,11 +294,12 @@ RESULT_FIELDS = [
     "walk_steps", "berggren_A_steps", "berggren_B_steps",
     "berggren_C_steps", "berggren_generator_runs",
     "berggren_longest_generator_run", "berggren_path_digest",
-    "python_version", "platform", "diagnostics_json",
+    "python_version", "platform", "diagnostics_json", "worker_pid",
 ]
 
 SUMMARY_FIELDS = [
-    "scenario", "sampler", "initial_batch", "batch_growth",
+    "scenario", "small_factor_bits", "large_factor_bits", "factor_bit_gap",
+    "sampler", "initial_batch", "batch_growth",
     "max_sample_multiplier", "max_samples_override", "backend", "trials", "successes",
     "success_rate", "median_seconds", "p90_seconds",
     "median_seconds_over_rho", "median_rho_seconds",
@@ -246,6 +348,13 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
             row["backend"],
         )
         groups.setdefault(all_key, []).append(row)
+        small_key = (
+            f"small-factor-bits={row['small_factor_bits']}",
+            row["sampler"], row["initial_batch"], row["batch_growth"],
+            row["max_sample_multiplier"], row.get("max_samples_override", ""),
+            row["backend"],
+        )
+        groups.setdefault(small_key, []).append(row)
 
     with summary_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=SUMMARY_FIELDS)
@@ -264,6 +373,20 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
             rho_ratios = nums("seconds_over_rho")
             row_out: dict[str, Any] = {
                 "scenario": scenario,
+                "small_factor_bits": (
+                    group[0].get("small_factor_bits", "")
+                    if scenario != "ALL" else ""
+                ),
+                "large_factor_bits": (
+                    group[0].get("large_factor_bits", "")
+                    if scenario != "ALL" and not scenario.startswith("small-factor-bits=")
+                    else ""
+                ),
+                "factor_bit_gap": (
+                    group[0].get("factor_bit_gap", "")
+                    if scenario != "ALL" and not scenario.startswith("small-factor-bits=")
+                    else ""
+                ),
                 "sampler": sampler,
                 "initial_batch": initial,
                 "batch_growth": growth,
@@ -295,18 +418,26 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Long-running T35 Cartesian parameter-grid benchmark"
+        description="Parallel T35 parameter benchmark with grid or randomized inputs"
     )
     parser.add_argument(
         "--scenarios",
         default="16x16,16x24,16x32,16x48,20x20,20x28,20x40,24x24,24x32",
-        help="comma-separated prime-factor bit sizes, e.g. 16x16,16x48,24x32",
+        help="fixed factor-bit pairs for grid mode, e.g. 32x32,32x40",
+    )
+    parser.add_argument(
+        "--random-factor-bits", default=None,
+        help="randomized balanced size-pair workload, inclusive MIN:MAX, e.g. 32:48",
+    )
+    parser.add_argument(
+        "--cases", type=int, default=None,
+        help="total random input cases; omit to continue until Ctrl+C",
     )
     parser.add_argument("--trials", type=int, default=3,
-                        help="number of independently generated N values per scenario")
+                        help="number of inputs per fixed scenario in grid mode")
     parser.add_argument("--seed", type=int, default=20261226)
     parser.add_argument("--prime-rounds", type=int, default=32,
-                        help="Miller-Rabin rounds for generated factors")
+                        help="Miller-Rabin rounds for generated probable primes")
     parser.add_argument("--samplers", default=",".join(SAMPLERS))
     parser.add_argument("--initial-batches", default="16,32,64,128")
     parser.add_argument("--growth-factors", default="1.5,2,3")
@@ -315,6 +446,10 @@ def main() -> int:
                         help="comma-separated python,flint")
     parser.add_argument("--max-samples", type=int, default=None,
                         help="optional absolute sample cap overriding the N-scaled multiplier")
+    parser.add_argument(
+        "--workers", type=int, default=None,
+        help="worker processes (default: up to 24, limited by available CPUs)",
+    )
     parser.add_argument("--csv", type=Path,
                         default=Path("benchmarks/t35_parameter_grid.csv"))
     parser.add_argument("--baseline-csv", type=Path,
@@ -329,16 +464,23 @@ def main() -> int:
     parser.add_argument("--shuffle-configs", action="store_true",
                         help="deterministically shuffle parameter order for each input")
     parser.add_argument("--max-runtime-hours", type=float, default=None,
-                        help="stop cleanly after this many hours; combine with --resume")
+                        help="optional stop limit at an input-case boundary; combine with --resume")
     parser.add_argument("--resume", action="store_true",
                         help="skip completed case/config rows and reuse prior rho baselines")
     parser.add_argument("--max-configurations", type=int, default=None,
-                        help="limit the grid size; useful for smoke tests")
-    parser.add_argument("--progress-every", type=int, default=25)
+                        help="limit the parameter grid; useful for smoke tests")
+    parser.add_argument("--progress-every", type=int, default=25,
+                        help="print a parent-process progress record every N completed rows")
     args = parser.parse_args()
 
     try:
-        scenarios = parse_scenarios(args.scenarios)
+        random_range = (
+            parse_bit_range(args.random_factor_bits)
+            if args.random_factor_bits is not None else None
+        )
+        scenarios = (
+            [] if random_range is not None else parse_scenarios(args.scenarios)
+        )
         samplers = parse_string_list(args.samplers, "samplers")
         initial_batches = parse_int_list(args.initial_batches, "initial-batches")
         growth_factors = parse_float_list(args.growth_factors, "growth-factors")
@@ -351,12 +493,18 @@ def main() -> int:
 
     if args.trials < 1 or args.prime_rounds < 1 or args.progress_every < 1:
         parser.error("trials, prime-rounds, and progress-every must be positive")
+    if args.cases is not None and args.cases < 1:
+        parser.error("--cases must be positive")
+    if args.cases is not None and random_range is None:
+        parser.error("--cases is only valid with --random-factor-bits")
     if args.max_samples is not None and args.max_samples < 1:
         parser.error("--max-samples must be positive")
     if args.max_runtime_hours is not None and args.max_runtime_hours <= 0:
         parser.error("--max-runtime-hours must be positive")
     if args.max_configurations is not None and args.max_configurations < 1:
         parser.error("--max-configurations must be positive")
+    if args.workers is not None and args.workers < 1:
+        parser.error("--workers must be positive")
     if any(item not in SAMPLERS for item in samplers):
         parser.error(f"--samplers must be selected from {','.join(SAMPLERS)}")
     if any(item not in ("python", "flint") for item in backends):
@@ -367,6 +515,17 @@ def main() -> int:
         parser.error("all growth factors must be finite and greater than 1")
     if any(item < 1 for item in sample_multipliers):
         parser.error("all sample multipliers must be positive")
+
+    available_cpus = available_cpu_count()
+    requested_workers = args.workers if args.workers is not None else min(24, available_cpus)
+    workers = min(requested_workers, available_cpus)
+    if args.workers is not None and args.workers > available_cpus:
+        print(json.dumps({
+            "event": "worker_limit",
+            "requested_workers": args.workers,
+            "available_cpus": available_cpus,
+            "using_workers": workers,
+        }), flush=True)
 
     configs: list[dict[str, Any]] = []
     for sampler, initial, growth, multiplier, backend in itertools.product(
@@ -400,6 +559,21 @@ def main() -> int:
     args.baseline_csv.parent.mkdir(parents=True, exist_ok=True)
     args.summary_csv.parent.mkdir(parents=True, exist_ok=True)
 
+    def validate_header(path: Path, fields: list[str]) -> None:
+        if not path.exists() or path.stat().st_size == 0:
+            return
+        with path.open("r", newline="", encoding="utf-8") as handle:
+            header = next(csv.reader(handle), [])
+        if header != fields:
+            parser.error(
+                f"{path} has an older or incompatible CSV schema; use new output "
+                "filenames for this benchmark edition rather than appending mixed columns"
+            )
+
+    if args.resume:
+        validate_header(args.csv, RESULT_FIELDS)
+        validate_header(args.baseline_csv, BASELINE_FIELDS)
+
     prior_results = read_csv_rows(args.csv) if args.resume else []
     prior_baselines = read_csv_rows(args.baseline_csv) if args.resume else []
     completed = {
@@ -411,6 +585,27 @@ def main() -> int:
         row["case_id"]: row for row in prior_baselines if row.get("case_id")
     }
 
+    input_mode = "random_balanced" if random_range is not None else "grid"
+    factor_bits_min = random_range[0] if random_range else ""
+    factor_bits_max = random_range[1] if random_range else ""
+
+    if args.resume and random_range is not None:
+        for row in prior_results + prior_baselines:
+            if not row:
+                continue
+            if row.get("input_mode") != input_mode:
+                parser.error("resume input mode differs from the existing CSV files")
+            if row.get("factor_bits_min", "") != str(factor_bits_min):
+                parser.error("resume minimum factor bits differ from the existing CSV files")
+            if row.get("factor_bits_max", "") != str(factor_bits_max):
+                parser.error("resume maximum factor bits differ from the existing CSV files")
+            if row.get("case_seed") and int(row.get("prime_rounds", args.prime_rounds)) != args.prime_rounds:
+                parser.error("resume prime-round count differs from the existing CSV files")
+            if row.get("case_seed") and int(row.get("case_seed")) != (
+                args.seed + int(row.get("case_index", 0)) * 1_000_003
+            ):
+                parser.error("resume seed differs from the existing CSV files")
+
     result_mode = "a" if args.resume and args.csv.exists() else "w"
     baseline_mode = "a" if args.resume and args.baseline_csv.exists() else "w"
     started_all = time.perf_counter()
@@ -418,15 +613,71 @@ def main() -> int:
         None if args.max_runtime_hours is None
         else started_all + args.max_runtime_hours * 3600
     )
-    expected_cases = len(scenarios) * args.trials
-    expected_runs = expected_cases * len(configs)
+    expected_cases = (
+        args.cases if random_range is not None else len(scenarios) * args.trials
+    )
+    expected_runs = (
+        None if random_range is not None and args.cases is None
+        else expected_cases * len(configs)
+    )
     completed_this_run = 0
     stopped_by_time = False
+    interrupted = False
 
-    with args.baseline_csv.open(baseline_mode, newline="", encoding="utf-8") as baseline_handle, \
-         args.csv.open(result_mode, newline="", encoding="utf-8") as result_handle:
-        baseline_writer = csv.DictWriter(baseline_handle, fieldnames=BASELINE_FIELDS)
-        result_writer = csv.DictWriter(result_handle, fieldnames=RESULT_FIELDS)
+    # For a resumed random stream, return to its first incomplete input case.
+    random_start_index = 0
+    if random_range is not None and args.resume:
+        indices = set()
+        result_counts: dict[int, int] = {}
+        for row in prior_results:
+            if row.get("case_index", "").isdigit():
+                index = int(row["case_index"])
+                indices.add(index)
+                result_counts[index] = result_counts.get(index, 0) + 1
+        for row in prior_baselines:
+            if row.get("case_index", "").isdigit():
+                indices.add(int(row["case_index"]))
+        incomplete = [
+            index for index in indices
+            if result_counts.get(index, 0) < len(configs)
+        ]
+        random_start_index = (
+            min(incomplete) if incomplete else max(indices, default=-1) + 1
+        )
+
+    def case_entries():
+        if random_range is not None:
+            minimum, maximum = random_range
+            index = random_start_index
+            while args.cases is None or index < args.cases:
+                bp, bq, cycle, position = randomized_bit_pair(
+                    index, minimum, maximum, args.seed
+                )
+                yield (
+                    index, f"{bp}x{bq}", bp, bq, 0, index,
+                    cycle, position, None,
+                )
+                index += 1
+        else:
+            for scenario_index, (scenario, bp, bq) in enumerate(scenarios):
+                for trial_index in range(args.trials):
+                    index = scenario_index * args.trials + trial_index
+                    yield (
+                        index, scenario, bp, bq, trial_index, index,
+                        "", "", scenario_index,
+                    )
+
+    with args.baseline_csv.open(
+        baseline_mode, newline="", encoding="utf-8"
+    ) as baseline_handle, args.csv.open(
+        result_mode, newline="", encoding="utf-8"
+    ) as result_handle:
+        baseline_writer = csv.DictWriter(
+            baseline_handle, fieldnames=BASELINE_FIELDS
+        )
+        result_writer = csv.DictWriter(
+            result_handle, fieldnames=RESULT_FIELDS
+        )
         if baseline_mode == "w":
             baseline_writer.writeheader()
             baseline_handle.flush()
@@ -434,235 +685,344 @@ def main() -> int:
             result_writer.writeheader()
             result_handle.flush()
 
-        for scenario_index, (scenario, bits_p, bits_q) in enumerate(scenarios):
-            for trial in range(args.trials):
-                if deadline is not None and time.perf_counter() >= deadline:
-                    stopped_by_time = True
-                    break
+        def write_future_result(
+            future, config, *, run_meta, case_id, scenario, trial, case_seed,
+            n, hidden_p, hidden_q, p_bits, q_bits, small_bits, large_bits,
+            factor_gap, factor_log2_ratio, n_bits, baseline,
+        ) -> None:
+            nonlocal completed_this_run
+            outcome = future.result()
+            answer = outcome["answer"]
+            stats = outcome["stats"]
+            t35_seconds = outcome["seconds"]
+            diagnostic_seconds = outcome["diagnostic_replay_seconds"]
+            success = factor_is_valid(answer, n, hidden_p, hidden_q)
+            sample_count = stats.get(
+                "iid_samples", stats.get("walk_observations", 0)
+            )
+            batch_count = stats.get("batch_size_count", 0)
+            batch_mean = (
+                stats.get("batch_size_total", 0) / batch_count
+                if batch_count else ""
+            )
+            rho_seconds = float(baseline["rho_seconds"])
+            algorithm_seed = case_seed + 0xA0761D6478BD642F
+            effective_cap = T35Parameters(
+                sampler=config["sampler"],
+                initial_batch=config["initial_batch"],
+                batch_growth=config["batch_growth"],
+                max_sample_multiplier=config["max_sample_multiplier"],
+                max_samples=args.max_samples,
+                backend=config["backend"],
+                seed=algorithm_seed,
+            ).resolved_max_samples(n)
+            row: dict[str, Any] = {
+                **run_meta,
+                "case_id": case_id,
+                "scenario": scenario,
+                "trial": trial,
+                "case_seed": case_seed,
+                "N": n,
+                "N_bits": n_bits,
+                "p_bits": p_bits,
+                "q_bits": q_bits,
+                "small_factor_bits": small_bits,
+                "large_factor_bits": large_bits,
+                "factor_bit_gap": factor_gap,
+                "factor_log2_ratio": f"{factor_log2_ratio:.8f}",
+                "config_id": config["config_id"],
+                "sampler": config["sampler"],
+                "initial_batch": config["initial_batch"],
+                "batch_growth": config["batch_growth"],
+                "max_sample_multiplier": config["max_sample_multiplier"],
+                "max_samples_override": (
+                    args.max_samples if args.max_samples is not None else ""
+                ),
+                "max_samples": effective_cap,
+                "backend": config["backend"],
+                "algorithm_seed": algorithm_seed,
+                "success": int(success),
+                "returned_factor_bits": (
+                    answer.bit_length() if success and answer is not None else ""
+                ),
+                "seconds": f"{t35_seconds:.9f}",
+                "diagnostic_replay_seconds": (
+                    f"{diagnostic_seconds:.9f}"
+                    if diagnostic_seconds is not None else ""
+                ),
+                "rho_success": baseline["rho_success"],
+                "rho_seconds": baseline["rho_seconds"],
+                "seconds_over_rho": (
+                    f"{t35_seconds / rho_seconds:.8f}" if rho_seconds else ""
+                ),
+                "sample_count": sample_count,
+                "batch_checks": stats.get("batch_checks", 0),
+                "batch_size_count": batch_count,
+                "batch_size_min": stats.get("batch_size_min", ""),
+                "batch_size_mean": (
+                    f"{batch_mean:.6f}" if batch_mean != "" else ""
+                ),
+                "batch_size_max": stats.get("batch_size_max", ""),
+                "unique_observations": stats.get("unique_observations", 0),
+                "duplicate_observations": stats.get("duplicate_observations", 0),
+                "batch_reprocessed_observations": stats.get(
+                    "batch_reprocessed_observations", 0
+                ),
+                "incremental_discriminant_batches": stats.get(
+                    "incremental_discriminant_batches", 0
+                ),
+                "incremental_cross_resultants": stats.get(
+                    "incremental_cross_resultants", 0
+                ),
+                "incremental_polynomial_merges": stats.get(
+                    "incremental_polynomial_merges", 0
+                ),
+                "incremental_polynomial_merge_skips": stats.get(
+                    "incremental_polynomial_merge_skips", 0
+                ),
+                "incremental_factor_hits": stats.get("incremental_factor_hits", 0),
+                "walk_steps": stats.get("walk_steps", 0),
+                "berggren_A_steps": stats.get("berggren_A_steps", 0),
+                "berggren_B_steps": stats.get("berggren_B_steps", 0),
+                "berggren_C_steps": stats.get("berggren_C_steps", 0),
+                "berggren_generator_runs": stats.get("berggren_generator_runs", 0),
+                "berggren_longest_generator_run": stats.get(
+                    "berggren_longest_generator_run", 0
+                ),
+                "berggren_path_digest": stats.get("berggren_path_digest", ""),
+                "python_version": platform.python_version(),
+                "platform": platform.platform(),
+                "diagnostics_json": json.dumps(
+                    stats, sort_keys=True, separators=(",", ":")
+                ),
+                "worker_pid": outcome["worker_pid"],
+            }
+            result_writer.writerow(row)
+            result_handle.flush()
+            completed.add((case_id, config["config_id"]))
+            completed_this_run += 1
+            if completed_this_run % args.progress_every == 0:
+                print(json.dumps({
+                    "event": "progress",
+                    "completed_grid_runs": len(completed),
+                    "expected_grid_runs": expected_runs,
+                    "completed_this_run": completed_this_run,
+                    "workers": workers,
+                    "case": case_id,
+                    "config": config["config_id"],
+                }), flush=True)
 
-                case_seed = args.seed + scenario_index * 1_000_003 + trial
-                case_id = f"{scenario_index:03d}:{scenario}:{trial:05d}:{case_seed}"
-                n, hidden_p, hidden_q = make_semiprime(
-                    bits_p, bits_q, case_seed, args.prime_rounds
-                )
-                p_bits, q_bits = hidden_p.bit_length(), hidden_q.bit_length()
-                small_bits, large_bits = sorted((p_bits, q_bits))
-                factor_gap = large_bits - small_bits
-                factor_log2_ratio = math.log2(max(hidden_p, hidden_q) / min(hidden_p, hidden_q))
-                n_bits = n.bit_length()
-
-                # One and only one rho run per generated N/trial. Its row is
-                # saved separately, then its metrics are joined to each T35 row.
-                if case_id not in baseline_by_case:
-                    rho_stats: dict[str, int] = {}
-                    rho_seed = case_seed + 0x9E3779B97F4A7C15
-                    rho_started = time.perf_counter_ns()
-                    rho_answer = brent_pollard_rho(
-                        n, Random(rho_seed), stats=rho_stats
-                    )
-                    rho_seconds = (time.perf_counter_ns() - rho_started) / 1e9
-                    rho_success = factor_is_valid(rho_answer, n, hidden_p, hidden_q)
-                    baseline_row: dict[str, Any] = {
-                        "case_id": case_id,
-                        "scenario": scenario,
-                        "trial": trial,
-                        "case_seed": case_seed,
-                        "N": n,
-                        "N_bits": n_bits,
-                        "p_bits": p_bits,
-                        "q_bits": q_bits,
-                        "small_factor_bits": small_bits,
-                        "large_factor_bits": large_bits,
-                        "factor_bit_gap": factor_gap,
-                        "factor_log2_ratio": f"{factor_log2_ratio:.8f}",
-                        "rho_success": int(rho_success),
-                        "rho_seconds": f"{rho_seconds:.9f}",
-                        "rho_factor_bits": (
-                            rho_answer.bit_length() if rho_success else ""
-                        ),
-                        "python_version": platform.python_version(),
-                        "platform": platform.platform(),
-                    }
-                    for key in (
-                        "rho_restarts", "rho_iterations",
-                        "rho_function_evaluations", "rho_modular_multiplications",
-                        "rho_gcd_calls", "rho_batches", "rho_batch_gcds",
-                        "rho_fallback_steps", "rho_fallback_gcds",
-                    ):
-                        baseline_row[key] = rho_stats.get(key, 0)
-                    baseline_writer.writerow(baseline_row)
-                    baseline_handle.flush()
-                    baseline_by_case[case_id] = {
-                        key: str(value) for key, value in baseline_row.items()
-                    }
-
-                baseline = baseline_by_case[case_id]
-                case_configs = list(configs)
-                if args.shuffle_configs:
-                    Random(case_seed + 0xD1B54A32D192ED03).shuffle(case_configs)
-
-                for config in case_configs:
+        # Spawn gives each worker a clean interpreter and avoids inheriting
+        # native FLINT state from the parent. The parent alone writes CSVs.
+        mp_context = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(
+            max_workers=workers, mp_context=mp_context
+        ) as executor:
+            try:
+                for (
+                    case_index, scenario, bits_p, bits_q, trial, case_trial,
+                    pair_cycle, pair_position, scenario_index,
+                ) in case_entries():
                     if deadline is not None and time.perf_counter() >= deadline:
                         stopped_by_time = True
                         break
-                    key = (case_id, config["config_id"])
-                    if key in completed:
+
+                    if random_range is not None:
+                        case_seed = args.seed + case_index * 1_000_003
+                        case_id = (
+                            f"random:{case_index:010d}:{scenario}:{case_seed}"
+                        )
+                    else:
+                        case_seed = args.seed + scenario_index * 1_000_003 + trial
+                        case_id = (
+                            f"{scenario_index:03d}:{scenario}:{trial:05d}:{case_seed}"
+                        )
+
+                    n, hidden_p, hidden_q = make_semiprime(
+                        bits_p, bits_q, case_seed, args.prime_rounds
+                    )
+                    p_bits, q_bits = hidden_p.bit_length(), hidden_q.bit_length()
+                    small_bits, large_bits = sorted((p_bits, q_bits))
+                    factor_gap = large_bits - small_bits
+                    factor_log2_ratio = math.log2(
+                        max(hidden_p, hidden_q) / min(hidden_p, hidden_q)
+                    )
+                    n_bits = n.bit_length()
+
+                    run_meta = {
+                        "input_mode": input_mode,
+                        "case_index": case_index,
+                        "factor_bits_min": factor_bits_min,
+                        "factor_bits_max": factor_bits_max,
+                        "random_pair_cycle": pair_cycle,
+                        "random_pair_position": pair_position,
+                        "run_seed": args.seed,
+                        "prime_rounds": args.prime_rounds,
+                        "prime_generation": "odd_candidate_rejection_miller_rabin",
+                        "worker_count": workers,
+                        "available_cpus": available_cpus,
+                        "execution_mode": "process_pool_spawn",
+                    }
+
+                    # Brent rho is measured once per N by the parent process.
+                    # It is never duplicated across configurations.
+                    if case_id not in baseline_by_case:
+                        rho_stats: dict[str, int] = {}
+                        rho_seed = case_seed + 0x9E3779B97F4A7C15
+                        rho_started = time.perf_counter_ns()
+                        rho_answer = brent_pollard_rho(
+                            n, Random(rho_seed), stats=rho_stats
+                        )
+                        rho_seconds = (
+                            time.perf_counter_ns() - rho_started
+                        ) / 1e9
+                        rho_success = factor_is_valid(
+                            rho_answer, n, hidden_p, hidden_q
+                        )
+                        baseline_row: dict[str, Any] = {
+                            **run_meta,
+                            "case_id": case_id,
+                            "scenario": scenario,
+                            "trial": trial,
+                            "case_seed": case_seed,
+                            "N": n,
+                            "N_bits": n_bits,
+                            "p_bits": p_bits,
+                            "q_bits": q_bits,
+                            "small_factor_bits": small_bits,
+                            "large_factor_bits": large_bits,
+                            "factor_bit_gap": factor_gap,
+                            "factor_log2_ratio": f"{factor_log2_ratio:.8f}",
+                            "rho_success": int(rho_success),
+                            "rho_seconds": f"{rho_seconds:.9f}",
+                            "rho_factor_bits": (
+                                rho_answer.bit_length() if rho_success else ""
+                            ),
+                            "python_version": platform.python_version(),
+                            "platform": platform.platform(),
+                            "baseline_pid": os.getpid(),
+                        }
+                        for key in (
+                            "rho_restarts", "rho_iterations",
+                            "rho_function_evaluations", "rho_modular_multiplications",
+                            "rho_gcd_calls", "rho_batches", "rho_batch_gcds",
+                            "rho_fallback_steps", "rho_fallback_gcds",
+                        ):
+                            baseline_row[key] = rho_stats.get(key, 0)
+                        baseline_writer.writerow(baseline_row)
+                        baseline_handle.flush()
+                        baseline_by_case[case_id] = {
+                            key: str(value) for key, value in baseline_row.items()
+                        }
+
+                    baseline = baseline_by_case[case_id]
+                    case_configs = list(configs)
+                    if args.shuffle_configs:
+                        Random(case_seed + 0xD1B54A32D192ED03).shuffle(case_configs)
+
+                    pending = [
+                        config for config in case_configs
+                        if (case_id, config["config_id"]) not in completed
+                    ]
+                    if not pending:
                         continue
 
                     algorithm_seed = case_seed + 0xA0761D6478BD642F
-                    params = T35Parameters(
-                        sampler=config["sampler"],
-                        initial_batch=config["initial_batch"],
-                        batch_growth=config["batch_growth"],
-                        max_sample_multiplier=config["max_sample_multiplier"],
-                        max_samples=args.max_samples,
-                        backend=config["backend"],
-                        seed=algorithm_seed,
-                    )
-                    effective_cap = params.resolved_max_samples(n)
-
-                    # The primary wall-clock measurement has no diagnostic
-                    # counters. A second deterministic replay gathers counters
-                    # without contaminating the reported algorithm time.
-                    t35_started = time.perf_counter_ns()
-                    answer = factorize_t35(n, params)
-                    t35_seconds = (time.perf_counter_ns() - t35_started) / 1e9
-
-                    stats: dict[str, int] = {}
-                    diagnostic_seconds: Optional[float] = None
-                    if args.diagnostic_replay:
-                        diagnostic_started = time.perf_counter_ns()
-                        diagnostic_answer = factorize_t35(n, params, stats)
-                        diagnostic_seconds = (
-                            time.perf_counter_ns() - diagnostic_started
-                        ) / 1e9
-                        if not same_factorization(answer, diagnostic_answer, n):
-                            raise RuntimeError(
-                                "timed and diagnostic replays disagreed "
-                                f"for case={case_id}, config={config['config_id']}"
-                            )
-
-                    success = factor_is_valid(answer, n, hidden_p, hidden_q)
-                    sample_count = stats.get(
-                        "iid_samples", stats.get("walk_observations", 0)
-                    )
-                    batch_count = stats.get("batch_size_count", 0)
-                    batch_mean = (
-                        stats.get("batch_size_total", 0) / batch_count
-                        if batch_count else ""
-                    )
-                    rho_seconds = float(baseline["rho_seconds"])
-                    row: dict[str, Any] = {
-                        "case_id": case_id,
-                        "scenario": scenario,
-                        "trial": trial,
-                        "case_seed": case_seed,
-                        "N": n,
-                        "N_bits": n_bits,
-                        "p_bits": p_bits,
-                        "q_bits": q_bits,
-                        "small_factor_bits": small_bits,
-                        "large_factor_bits": large_bits,
-                        "factor_bit_gap": factor_gap,
-                        "factor_log2_ratio": f"{factor_log2_ratio:.8f}",
-                        "config_id": config["config_id"],
-                        "sampler": config["sampler"],
-                        "initial_batch": config["initial_batch"],
-                        "batch_growth": config["batch_growth"],
-                        "max_sample_multiplier": config["max_sample_multiplier"],
-                        "max_samples_override": (
-                            args.max_samples if args.max_samples is not None else ""
-                        ),
-                        "max_samples": effective_cap,
-                        "backend": config["backend"],
-                        "algorithm_seed": algorithm_seed,
-                        "success": int(success),
-                        "returned_factor_bits": (
-                            answer.bit_length() if success and answer is not None else ""
-                        ),
-                        "seconds": f"{t35_seconds:.9f}",
-                        "diagnostic_replay_seconds": (
-                            f"{diagnostic_seconds:.9f}"
-                            if diagnostic_seconds is not None else ""
-                        ),
-                        "rho_success": baseline["rho_success"],
-                        "rho_seconds": baseline["rho_seconds"],
-                        "seconds_over_rho": (
-                            f"{t35_seconds / rho_seconds:.8f}"
-                            if rho_seconds else ""
-                        ),
-                        "sample_count": sample_count,
-                        "batch_checks": stats.get("batch_checks", 0),
-                        "batch_size_count": batch_count,
-                        "batch_size_min": stats.get("batch_size_min", ""),
-                        "batch_size_mean": f"{batch_mean:.6f}" if batch_mean != "" else "",
-                        "batch_size_max": stats.get("batch_size_max", ""),
-                        "unique_observations": stats.get("unique_observations", 0),
-                        "duplicate_observations": stats.get("duplicate_observations", 0),
-                        "batch_reprocessed_observations": stats.get("batch_reprocessed_observations", 0),
-                        "incremental_discriminant_batches": stats.get("incremental_discriminant_batches", 0),
-                        "incremental_cross_resultants": stats.get("incremental_cross_resultants", 0),
-                        "incremental_polynomial_merges": stats.get("incremental_polynomial_merges", 0),
-                        "incremental_polynomial_merge_skips": stats.get("incremental_polynomial_merge_skips", 0),
-                        "incremental_factor_hits": stats.get("incremental_factor_hits", 0),
-                        "walk_steps": stats.get("walk_steps", 0),
-                        "berggren_A_steps": stats.get("berggren_A_steps", 0),
-                        "berggren_B_steps": stats.get("berggren_B_steps", 0),
-                        "berggren_C_steps": stats.get("berggren_C_steps", 0),
-                        "berggren_generator_runs": stats.get("berggren_generator_runs", 0),
-                        "berggren_longest_generator_run": stats.get("berggren_longest_generator_run", 0),
-                        "berggren_path_digest": stats.get("berggren_path_digest", ""),
-                        "python_version": platform.python_version(),
-                        "platform": platform.platform(),
-                        "diagnostics_json": json.dumps(stats, sort_keys=True, separators=(",", ":")),
+                    futures = {
+                        executor.submit(
+                            _run_t35_worker, n, config, algorithm_seed,
+                            args.diagnostic_replay,
+                        ): config
+                        for config in pending
                     }
-                    result_writer.writerow(row)
-                    result_handle.flush()
-                    completed.add(key)
-                    completed_this_run += 1
+                    processed_futures = set()
 
-                    total_complete = len(completed)
-                    if completed_this_run % args.progress_every == 0:
-                        elapsed = time.perf_counter() - started_all
-                        rate = completed_this_run / elapsed if elapsed else 0.0
-                        remaining = max(0, expected_runs - total_complete)
-                        eta = remaining / rate if rate else float("inf")
+                    def collect(future) -> None:
+                        if future in processed_futures:
+                            return
+                        config = futures[future]
+                        write_future_result(
+                            future, config,
+                            run_meta=run_meta,
+                            case_id=case_id,
+                            scenario=scenario,
+                            trial=trial,
+                            case_seed=case_seed,
+                            n=n,
+                            hidden_p=hidden_p,
+                            hidden_q=hidden_q,
+                            p_bits=p_bits,
+                            q_bits=q_bits,
+                            small_bits=small_bits,
+                            large_bits=large_bits,
+                            factor_gap=factor_gap,
+                            factor_log2_ratio=factor_log2_ratio,
+                            n_bits=n_bits,
+                            baseline=baseline,
+                        )
+                        processed_futures.add(future)
+
+                    try:
+                        for future in as_completed(futures):
+                            collect(future)
+                    except KeyboardInterrupt:
+                        interrupted = True
                         print(json.dumps({
-                            "event": "progress",
-                            "completed_grid_runs": total_complete,
-                            "expected_grid_runs": expected_runs,
-                            "completed_this_run": completed_this_run,
-                            "runs_per_second": round(rate, 6),
-                            "estimated_remaining_seconds": (
-                                round(eta, 1) if math.isfinite(eta) else None
+                            "event": "interrupt_received",
+                            "message": (
+                                "Cancelling queued jobs and saving every already-running "
+                                "job that finishes; completed CSV rows are flushed."
                             ),
                             "case": case_id,
-                            "config": config["config_id"],
                         }), flush=True)
-                if stopped_by_time:
-                    break
-            if stopped_by_time:
-                break
+                        for future in futures:
+                            future.cancel()
+                        remaining = [
+                            future for future in futures
+                            if not future.cancelled()
+                        ]
+                        for future in as_completed(remaining):
+                            try:
+                                collect(future)
+                            except Exception as exc:
+                                print(json.dumps({
+                                    "event": "worker_error_during_shutdown",
+                                    "error": repr(exc),
+                                }), flush=True)
+                        break
+
+                    if interrupted:
+                        break
+            except KeyboardInterrupt:
+                interrupted = True
+                print(json.dumps({
+                    "event": "interrupt_received",
+                    "message": "Stopping after the current safe CSV checkpoint.",
+                }), flush=True)
 
     summarize_results(args.csv, args.summary_csv)
     print(json.dumps({
         "event": "finished",
+        "interrupted_by_user": interrupted,
         "stopped_by_time_limit": stopped_by_time,
         "completed_grid_runs": len(completed),
         "expected_grid_runs": expected_runs,
-        "cases": expected_cases,
+        "expected_cases": expected_cases,
         "parameter_configurations": len(configs),
         "rho_baselines_cached": len(baseline_by_case),
+        "workers": workers,
+        "available_cpus": available_cpus,
+        "input_mode": input_mode,
         "results_csv": str(args.csv),
         "baseline_csv": str(args.baseline_csv),
         "summary_csv": str(args.summary_csv),
         "resume_hint": (
             "Rerun the same command with --resume to continue."
-            if stopped_by_time else "All requested grid runs completed."
+            if interrupted or stopped_by_time
+            else "All requested cases completed."
         ),
     }), flush=True)
-    return 0
-
+    return 130 if interrupted else 0
 
 if __name__ == "__main__":
     raise SystemExit(main())

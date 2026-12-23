@@ -44,6 +44,7 @@ jobs:
           --baseline-csv /tmp/t35-grid-smoke-rho.csv
           --summary-csv /tmp/t35-grid-smoke-summary.csv
           --max-configurations 2
+          --workers 2
       - name: Verify grid resume reuses the existing rho baseline
         run: >-
           python benchmarks/run_t35_parameter_grid.py
@@ -58,6 +59,38 @@ jobs:
           --baseline-csv /tmp/t35-grid-smoke-rho.csv
           --summary-csv /tmp/t35-grid-smoke-summary.csv
           --max-configurations 2
+          --workers 2
+          --resume
+      - name: Smoke-test randomized bit-size coverage with worker processes
+        run: >-
+          python benchmarks/run_t35_parameter_grid.py
+          --random-factor-bits 10:11
+          --cases 4
+          --workers 2
+          --samplers iid_projective
+          --initial-batches 4
+          --growth-factors 2
+          --max-sample-multipliers 1
+          --backends flint
+          --no-diagnostic-replay
+          --csv /tmp/t35-random-smoke.csv
+          --baseline-csv /tmp/t35-random-smoke-rho.csv
+          --summary-csv /tmp/t35-random-smoke-summary.csv
+      - name: Verify randomized resume does not duplicate completed work
+        run: >-
+          python benchmarks/run_t35_parameter_grid.py
+          --random-factor-bits 10:11
+          --cases 4
+          --workers 2
+          --samplers iid_projective
+          --initial-batches 4
+          --growth-factors 2
+          --max-sample-multipliers 1
+          --backends flint
+          --no-diagnostic-replay
+          --csv /tmp/t35-random-smoke.csv
+          --baseline-csv /tmp/t35-random-smoke-rho.csv
+          --summary-csv /tmp/t35-random-smoke-summary.csv
           --resume
       - name: Preserve benchmark results
         uses: actions/upload-artifact@v4
