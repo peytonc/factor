@@ -28,7 +28,7 @@ jobs:
         run: >-
           python benchmarks/run_t35_benchmarks.py
           --scenarios 20x20,20x28,24x24,24x32
-          --trials 2
+          --trials 5
           --seed 20261223
           --backends flint
           --csv /tmp/t35-medium-benchmarks.csv
