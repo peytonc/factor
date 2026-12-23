@@ -258,3 +258,23 @@ def test_adaptive_flint_uses_incremental_updates() -> None:
     assert answer is None or answer in (101, 103)
     assert stats.get("incremental_discriminant_batches", 0) > 0
     assert stats.get("batch_reprocessed_observations", 0) == 0
+
+
+
+def test_derivative_gcd_scan_resolves_mixed_batch_before_subdivision() -> None:
+    pytest.importorskip("flint")
+    n = 35
+    # The root collides with one descendant modulo 5 and another modulo 7.
+    # The whole batch discriminant therefore has GCD N, but the two
+    # descendant derivative values individually expose the proper factors.
+    roots = [
+        1 * pow(3, -1, n) % n,
+        1 * pow(13, -1, n) % n,
+        1 * pow(17, -1, n) % n,
+    ]
+    stats: dict[str, int] = {}
+    factor = factor_from_batch(roots, n, backend="flint", stats=stats)
+    assert factor in (5, 7)
+    assert stats["batch_recovery_discriminants"] == 1
+    assert stats["batch_recovery_derivative_gcds"] > 0
+    assert stats["batch_recovery_factor_hits"] > 0
