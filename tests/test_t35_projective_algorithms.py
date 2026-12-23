@@ -312,3 +312,17 @@ def test_batched_coordinate_gcds_extract_factors_before_discriminants() -> None:
 
     # The same root-value GCD path is available to affine-only samples.
     assert factor_from_batch([0, 5, 7], 35, backend="flint") in (5, 7)
+
+
+def test_adaptive_iid_projective_uses_incremental_discriminants() -> None:
+    pytest.importorskip("flint")
+    stats: dict[str, int] = {}
+    answer = factor_iid_projective_adaptive(
+        101 * 103, Random(20261224), initial_batch=4,
+        max_samples=512, backend="flint", stats=stats,
+    )
+    assert answer is None or answer in (101, 103)
+    assert 0 < stats["iid_samples"] <= 512
+    assert stats["batch_checks"] > 0
+    assert stats.get("incremental_discriminant_batches", 0) > 0
+    assert stats["initialization_gcd_calls"] == stats["iid_samples"]
