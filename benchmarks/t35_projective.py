@@ -457,12 +457,12 @@ def factor_iid_projective_adaptive(
     cumulative_polynomial = None
     cumulative_discriminant = 1
     target = initial_batch
+    samples_taken = 0
 
-    while max_samples is None or (stats or {}).get("iid_samples", 0) < max_samples:
-        used = (stats or {}).get("iid_samples", 0)
+    while max_samples is None or samples_taken < max_samples:
         next_target = target if max_samples is None else min(target, max_samples)
         new_pairs: list[tuple[int, int]] = []
-        while used + len(new_pairs) < next_target:
+        while samples_taken + len(new_pairs) < next_target:
             _bump(stats, "iid_samples")
             pair, factor = _initial_pair(n, rng, True, stats)
             if factor is not None:
@@ -510,8 +510,8 @@ def factor_iid_projective_adaptive(
             if factor is not None:
                 return factor
 
-        used = (stats or {}).get("iid_samples", 0)
-        if max_samples is not None and used >= max_samples:
+        samples_taken += len(new_pairs)
+        if max_samples is not None and samples_taken >= max_samples:
             return None
         target *= 2
     return None
