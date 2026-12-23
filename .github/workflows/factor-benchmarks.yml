@@ -39,6 +39,19 @@ jobs:
           --trials 3
           --seed 20261224
           --csv /tmp/t35-flint-profile.csv
+      - name: Compare low-start and N-scaled adaptive projective schedules
+        run: >-
+          python benchmarks/compare_adaptive_initial_batches.py
+          --scenarios 16x48,20x40,20x20,24x24
+          --trials 3
+          --seed 20261225
+          --csv /tmp/t35-adaptive-starts.csv
+      - name: Preserve adaptive-start comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: t35-adaptive-start-comparison
+          path: /tmp/t35-adaptive-starts.csv
+          if-no-files-found: error
       - name: Preserve raw benchmark data
         uses: actions/upload-artifact@v4
         with:
