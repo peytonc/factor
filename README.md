@@ -76,6 +76,11 @@ are documented in
 [proofs/T36-dependent-selective-collisions.md](proofs/T36-dependent-selective-collisions.md),
 and [docs/T36-computational-followup.md](docs/T36-computational-followup.md).
 
+The current implementation gaps and recommended practical work are recorded in
+[docs/practical-gap-audit.md](docs/practical-gap-audit.md). No additional theorem
+is proposed until the batch-arithmetic cost and end-to-end factoring performance
+have been measured.
+
 T36 proves an expected (O(\sqrt p+\log N)) selective-collision upper bound
 for sufficiently large distinct prime factors. This is a trajectory-step
 bound, not a factoring bit-complexity result or a claim of improvement over
