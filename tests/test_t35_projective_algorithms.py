@@ -258,6 +258,7 @@ def test_adaptive_flint_uses_incremental_updates() -> None:
     assert answer is None or answer in (101, 103)
     assert stats.get("incremental_discriminant_batches", 0) > 0
     assert stats.get("batch_reprocessed_observations", 0) == 0
+    assert stats["walk_steps"] == stats["walk_observations"] - 1
 
 
 
