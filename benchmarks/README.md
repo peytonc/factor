@@ -25,6 +25,11 @@ From the repository root, run:
 
     python benchmarks/run_t35_benchmarks.py --scenarios 12x12,16x16,12x20 --trials 3 --seed 20261222 --csv benchmarks/t35_results.csv
 
+For the optional FLINT backend, install it and compare both implementations:
+
+    python -m pip install -e ".[test,fast]"
+    python benchmarks/run_t35_benchmarks.py --backends python,flint --scenarios 12x12,16x16,12x20 --trials 3 --seed 20261222 --csv benchmarks/t35_backends.csv
+
     python benchmarks/t35_mixing_diagnostics.py --primes 5,11,31,101 --max-lag 8 --max-steps 12 --csv benchmarks/t35_lag_diagnostics.csv
 
     pytest tests/test_t35_projective_algorithms.py
@@ -118,3 +123,34 @@ and [../docs/T36-computational-followup.md](../docs/T36-computational-followup.m
 The result bounds walk steps only. Determinant/GCD scans, batch discriminants,
 polynomial operations, subdivision, memory, and wall time still need to be
 measured before any factoring-performance comparison.
+
+## Practical implementation updates
+
+The Berggren sampler now has three target-only modes: the historical root
+start, an exact stationary random start, and geometrically growing adaptive
+batches. The stationary start samples a uniform pair modulo N and accepts it
+only when gcd(a,b,N)=1; a proper GCD is returned immediately. The accepted
+pair projects to independent uniform projective states modulo the prime
+components by CRT. This is an implementation of the T30 state-space result,
+not an extra theorem.
+
+Projective states remain homogeneous through the walk. Nonzero denominator
+checks are batched, and all unit denominators are inverted with one modular
+inverse rather than one inverse per sample. The common point at infinity is
+handled separately; a nonunit numerator there directly exposes a factor.
+
+The runner compares IID projective sampling, root-start and stationary-start
+Berggren walks, fixed and adaptive batch schedules, and Brent rho. It records
+the selected backend, unique observation count, reprocessed observations for
+adaptive runs, walk steps, denominator-product GCDs, inversions, wall time,
+and Python-traced peak allocation. Product-tree coefficient estimates remain
+estimates, not measured FLINT or Python instruction counts. The Python
+reference backend is the default so a standard-library installation remains
+usable; request `--backends python,flint` explicitly to include FLINT.
+
+The FLINT implementation is optional and must be installed with
+`python-flint`. Its discriminant and resultant outputs are checked against
+the pure-Python reference over composite moduli, including semiprime examples.
+Passing these arithmetic checks establishes exact agreement on tested cases,
+not a performance advantage. Use repeated larger runs and retain raw CSV
+before drawing any timing conclusion.
