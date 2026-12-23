@@ -88,6 +88,53 @@ factor sizes below 48 bits. The current prime generator uses deterministic
 64-bit Miller–Rabin bases, and the scenarios do not establish behavior at
 cryptographic sizes or validate T36's asymptotic hypotheses.
 
+## Latest validation after the small-start default
+
+The latest full medium workflow ran on commit
+[faf836d](https://github.com/peytonc/factor/commit/faf836d688808879b8c2f45653bd64c8104d00d4)
+and completed successfully. It includes the native FLINT multipoint evaluator,
+the 64-observation default, and the old N-scaled schedule as an explicit
+control. Raw CSV and stage-profile artifacts are preserved in
+[workflow run 51248836639](https://github.com/peytonc/factor/actions/runs/51248836639).
+
+| Method | Success | Median | 90th percentile |
+|---|---:|---:|---:|
+| Adaptive IID projective, start 64 | 20/20 | 24.73 ms | 139.87 ms |
+| Adaptive IID projective, N-quarter start | 20/20 | 29.63 ms | 258.53 ms |
+| Adaptive IID affine | 20/20 | 36.64 ms | 95.22 ms |
+| Adaptive Berggren, stationary start | 20/20 | 42.40 ms | 122.56 ms |
+| Adaptive Berggren, root start | 20/20 | 46.89 ms | 108.62 ms |
+| Brent Pollard rho | 20/20 | 1.53 ms | 5.62 ms |
+
+The 64-start policy improved adaptive full-projective T35's median by about
+16.6% against the N-quarter control on this matrix. It remains about 16.2
+times slower than the Python Brent implementation by median time. Across
+the separate mixed balanced/unbalanced schedule experiment, the 64-start
+policy reduced work sharply on the 16x48 and 20x40 cases, while introducing
+a modest penalty on the balanced cases.
+
+**Algorithm decision:** for the tested small-factor regime, use Brent Pollard
+rho rather than T35 as the practical factor finder. Both methods exploit
+birthday-scale collisions, but rho detects a cycle with constant memory and
+batched GCDs; T35 pays for polynomial construction, discriminant updates,
+multipoint evaluation, and recovery. The measured T35 optimizations improve
+its constants, not its algorithmic position. Retain T35/T36 for their exact
+algebraic and dependent-walk results, not as the default factoring engine.
+
+For larger unknown factors, the natural next method to benchmark is GMP-ECM,
+with stage-1/stage-2 bounds and curve counts chosen for the target factor size.
+GMP-ECM's documentation gives factor-size-dependent parameter and expected
+curve tables; it describes ECM as useful when one factor is relatively small.
+See the [GMP-ECM manual](https://manpages.debian.org/testing/gmp-ecm/gmp-ecm.1.en.html)
+and [Sage's ECM interface notes](https://doc.sagemath.org/html/en/reference/interfaces/sage/interfaces/ecm.html).
+No GMP-ECM timing is claimed in this audit yet. For balanced large semiprimes,
+a general-purpose number field sieve implementation is the appropriate class
+of algorithm; this repository has not benchmarked it.
+
+The latest tests and benchmark workflows both passed:
+[tests 51248836655](https://github.com/peytonc/factor/actions/runs/51248836655),
+[benchmarks 51248836639](https://github.com/peytonc/factor/actions/runs/51248836639).
+
 ## Gaps that remain
 
 ### 1. Factoring cost is not trajectory cost
