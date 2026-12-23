@@ -54,7 +54,7 @@ class T35Parameters:
     batch_growth: float = 2.0
     max_sample_multiplier: int = 8
     max_samples: Optional[int] = None
-    backend: str = "flint"
+    backend: str = "python"
     seed: Optional[int] = None
 
     def __post_init__(self) -> None:

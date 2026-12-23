@@ -20,12 +20,11 @@ import itertools
 import json
 import math
 import platform
-import sys
 import time
 from pathlib import Path
 from random import Random
 from statistics import median
-from typing import Any, Iterable, Optional
+from typing import Any, Optional
 
 try:
     from .t35_api import T35Parameters, factorize_t35
@@ -166,14 +165,6 @@ def read_csv_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def write_header_if_needed(
-    handle, writer: csv.DictWriter, path: Path, resume: bool,
-) -> None:
-    if not resume or not path.exists() or path.stat().st_size == 0:
-        writer.writeheader()
-        handle.flush()
-
-
 BASELINE_FIELDS = [
     "case_id", "scenario", "trial", "case_seed", "N", "N_bits",
     "p_bits", "q_bits", "small_factor_bits", "large_factor_bits",
@@ -207,7 +198,7 @@ RESULT_FIELDS = [
 
 SUMMARY_FIELDS = [
     "scenario", "sampler", "initial_batch", "batch_growth",
-    "max_sample_multiplier", "backend", "trials", "successes",
+    "max_sample_multiplier", "max_samples_override", "backend", "trials", "successes",
     "success_rate", "median_seconds", "p90_seconds",
     "median_seconds_over_rho", "median_rho_seconds",
     "median_samples", "median_batch_checks",
@@ -244,7 +235,8 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
     for row in rows:
         key = (
             row["scenario"], row["sampler"], row["initial_batch"],
-            row["batch_growth"], row["max_sample_multiplier"], row["backend"],
+            row["batch_growth"], row["max_sample_multiplier"],
+            row.get("max_samples_override", ""), row["backend"],
         )
         groups.setdefault(key, []).append(row)
         all_key = (
@@ -257,7 +249,7 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
         writer = csv.DictWriter(handle, fieldnames=SUMMARY_FIELDS)
         writer.writeheader()
         for key in sorted(groups, key=lambda x: tuple(str(v) for v in x)):
-            scenario, sampler, initial, growth, multiplier, backend = key
+            scenario, sampler, initial, growth, multiplier, max_samples_override, backend = key
             group = groups[key]
 
             def nums(field: str) -> list[float]:
@@ -274,6 +266,7 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
                 "initial_batch": initial,
                 "batch_growth": growth,
                 "max_sample_multiplier": multiplier,
+                "max_samples_override": max_samples_override,
                 "backend": backend,
                 "trials": len(group),
                 "successes": sum(int(row["success"]) for row in group),
@@ -391,6 +384,7 @@ def main() -> int:
             "initial_batch": params.initial_batch,
             "batch_growth": float(params.batch_growth),
             "max_sample_multiplier": params.max_sample_multiplier,
+            "max_samples": args.max_samples,
             "backend": params.backend,
         }
         config["config_id"] = config_identifier(config)
@@ -574,6 +568,9 @@ def main() -> int:
                         "initial_batch": config["initial_batch"],
                         "batch_growth": config["batch_growth"],
                         "max_sample_multiplier": config["max_sample_multiplier"],
+                        "max_samples_override": (
+                            args.max_samples if args.max_samples is not None else ""
+                        ),
                         "max_samples": effective_cap,
                         "backend": config["backend"],
                         "algorithm_seed": algorithm_seed,

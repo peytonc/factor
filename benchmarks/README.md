@@ -64,6 +64,8 @@ A standalone call looks like:
 
     from benchmarks.t35_api import T35Parameters, factorize_t35
 
+    # The default backend is pure Python; install the fast extra and select
+    # backend="flint" for performance experiments.
     parameters = T35Parameters(
         sampler="iid_projective",
         initial_batch=64,
