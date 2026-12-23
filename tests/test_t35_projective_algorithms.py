@@ -328,6 +328,16 @@ def test_batched_coordinate_gcds_extract_factors_before_discriminants() -> None:
     assert factor_from_batch([0, 5, 7], 35, backend="flint") in (5, 7)
 
 
+def test_iid_projective_adaptive_default_start_is_64() -> None:
+    from inspect import signature
+
+    assert (
+        signature(factor_iid_projective_adaptive)
+        .parameters["initial_batch"].default
+        == 64
+    )
+
+
 def test_adaptive_iid_projective_uses_incremental_discriminants() -> None:
     pytest.importorskip("flint")
     stats: dict[str, int] = {}

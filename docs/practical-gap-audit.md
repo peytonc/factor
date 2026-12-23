@@ -35,27 +35,58 @@ These are implementation improvements and exact algebraic optimizations, not add
 
 ## Medium benchmark evidence
 
-A reproducible GitHub Actions run tested four scenarios with five trials each (20 total trials per algorithm), using 20–32-bit prime factors and the FLINT backend. Raw results: [five-trial medium benchmark CSV](https://github.com/peytonc/factor/actions/runs/51221889784/artifacts/17616592466). Every method succeeded in 20/20 trials.
+The latest completed medium run tested four scenarios (20x20, 20x28,
+24x24, and 24x32-bit prime factors), with five trials each and the FLINT
+backend. The run includes the native FLINT multipoint evaluator. Raw data:
+[medium benchmark run and CSV artifact](https://github.com/peytonc/factor/actions/runs/51246316139).
 
-Aggregate median elapsed times:
+Aggregate median wall times:
 
-| Method | Median time |
-|---|---:|
-| Adaptive IID full-projective | 0.0509 s |
-| Adaptive IID affine | 0.0536 s |
-| Adaptive Berggren, root start | 0.0612 s |
-| Adaptive Berggren, stationary start | 0.0616 s |
-| Brent Pollard rho (Python baseline) | 0.00174 s |
+| Method | Success | Median |
+|---|---:|---:|
+| Adaptive IID full-projective | 20/20 | 29.89 ms |
+| Adaptive IID affine | 20/20 | 35.59 ms |
+| Adaptive Berggren, stationary start | 20/20 | 40.75 ms |
+| Adaptive Berggren, root start | 20/20 | 48.82 ms |
+| Brent Pollard rho (Python baseline) | 20/20 | 1.62 ms |
 
-Per-scenario results varied, but there was no consistent Berggren advantage over independent sampling. On this run, adaptive IID projective was fastest overall, closely followed by affine IID. Brent was roughly 29–35 times faster than the adaptive T35/T36 methods in aggregate.
+The best T35 variant was about 18.5 times slower than the Python Brent
+baseline on this matrix. The native FLINT multipoint kernel itself was
+1.60 times faster at the median than the Python-managed remainder-tree
+evaluator on 24 exact same-input comparisons, with no mismatches. That kernel
+speedup does not translate into an overall T35 win.
 
-Adaptive sampling did materially reduce observations relative to the fixed N^(1/4) batch on unbalanced inputs. For example, in the 24x32-bit case, the fixed batch used a median of 28,866 observations; adaptive affine and root-start Berggren used 7,216. The same schedule is available to independent IID sampling, so this is a benefit of adaptive batching, not a Berggren-specific advantage.
+### Adaptive starting-batch comparison
 
-The benchmark's Brent implementation is Python, not optimized native Pollard rho, and ECM is not included. Therefore this is not a best-in-class comparison. If anything, the comparison is cautionary: even against a Python baseline, the polynomial-batch methods are substantially slower.
+A separate paired experiment compared initial batches 16, 32, 64, and
+N^(1/4)/2 on 12 semiprimes across 16x48, 20x40, 20x20, and 24x24-bit
+factor sizes. The same RNG seed was used for all T35 schedules on each N,
+and all variants succeeded in 12/12 trials. Raw CSV:
+[adaptive-start workflow and artifact](https://github.com/peytonc/factor/actions/runs/51248240630).
 
-Timing is still exploratory, despite five trials: one CI machine, small factors, and varying runner load. Each algorithm's wall time is measured without tracemalloc; the separate memory replay reports Python-traced allocation only. That memory number omits FLINT's native allocations and is not process RSS. The prime generator uses deterministic 64-bit Miller–Rabin bases; current scenarios keep each factor at most 32 bits. These results are not evidence at cryptographic sizes or validation of T36's asymptotic hypotheses.
+| Scenario | Start 64 | N^(1/4)/2 start | Sample reduction |
+|---|---:|---:|---:|
+| 16x48 | 37.10 ms | 57.54 ms | 31.3x fewer |
+| 20x40 | 41.18 ms | 219.72 ms | 7.1x fewer |
+| 20x20 | 29.94 ms | 27.98 ms | 1.0x (slightly more) |
+| 24x24 | 64.41 ms | 55.18 ms | 0.9x (slightly more) |
 
-The latest full validation run passed 57 tests and the small benchmark smoke matrix: [CI run](https://github.com/peytonc/factor/actions/runs/51221917549).
+Across all 12 cases, start 64 reduced median time from 56.36 ms to 39.25 ms
+(1.44x) and median observations from 8,526 to 2,048. The benefit is concentrated
+in unbalanced inputs; there is a modest penalty on balanced inputs. Start 64
+also required fewer checkpoints than starts 16 and 32 while achieving nearly
+identical wall times, making it the best of the tested small starts.
+
+This change fixes a batch-sizing weakness, not the core complexity gap.
+Brent rho was still much faster in the same 12-case experiment (0.464 ms
+median). The rho implementation is Python, not a best-in-class native
+baseline, and ECM is not included. These measurements therefore do not
+establish a best-in-class comparison or a practical factoring breakthrough.
+
+Timing remains exploratory: one CI machine, three or five trials, and
+factor sizes below 48 bits. The current prime generator uses deterministic
+64-bit Miller–Rabin bases, and the scenarios do not establish behavior at
+cryptographic sizes or validate T36's asymptotic hypotheses.
 
 ## Gaps that remain
 

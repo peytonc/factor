@@ -672,16 +672,18 @@ def factor_iid_projective(
 
 
 def factor_iid_projective_adaptive(
-    n: int, rng: Random, initial_batch: int = 16,
+    n: int, rng: Random, initial_batch: int = 64,
     max_samples: Optional[int] = None,
     backend: str = "python",
     stats: Optional[dict[str, int]] = None,
 ) -> Optional[int]:
     """Geometrically sample independent full-projective states until success.
 
-    Uses the same target-only adaptive schedule and discriminant backend as the
-    Berggren walk. The FLINT path updates the discriminant incrementally; the
-    Python reference path recomputes the accumulated batch at each checkpoint.
+    Starts with 64 observations by default, then doubles the checkpoint.
+    This factor-size-blind start avoids an N^(1/4)-scaled first batch when the
+    smaller prime factor is far below sqrt(N). Callers may override it.
+    The FLINT path updates the discriminant incrementally; the Python reference
+    path recomputes the accumulated batch at each checkpoint.
     """
     if n < 9 or n % 2 == 0:
         raise ValueError("expected an odd composite N >= 9")

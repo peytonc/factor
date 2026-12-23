@@ -13,8 +13,11 @@ bound for the original Berggren walk.
   monic remainder trees; it does not call field-only discriminant routines.
 - run_t35_benchmarks.py compares fixed/adaptive IID affine sampling, IID
   samples from the full projective product space, root/stationary Berggren
-  walks with fixed/adaptive sample schedules, adaptive IID projective sampling,
-  and an instrumented Brent rho baseline.
+  walks with fixed/adaptive sample schedules, two adaptive IID projective
+  starting policies, and an instrumented Brent rho baseline.
+- compare_adaptive_initial_batches.py isolates the projective adaptive
+  starting-batch policy on balanced and unbalanced semiprimes. Hidden factors
+  remain in the parent harness for validation only.
   Semiprimes are generated reproducibly; each search routine receives only
   N and its own pseudorandom generator. The known factors are retained only
   by the outer harness for checking whether the returned value is a factor.
@@ -33,6 +36,7 @@ For the optional FLINT backend, install it and compare both implementations:
     python -m pip install -e ".[test,fast]"
     python benchmarks/run_t35_benchmarks.py --backends python,flint --scenarios 12x12,16x16,12x20 --trials 3 --seed 20261222 --csv benchmarks/t35_backends.csv
 
+    python benchmarks/compare_adaptive_initial_batches.py --scenarios 16x48,20x40,20x20,24x24 --trials 3 --seed 20261225 --csv benchmarks/t35_adaptive_starts.csv
     python benchmarks/t35_mixing_diagnostics.py --primes 5,11,31,101 --max-lag 8 --max-steps 12 --csv benchmarks/t35_lag_diagnostics.csv
 
     pytest tests/test_t35_projective_algorithms.py
@@ -188,6 +192,23 @@ coefficient moduli, so the implementation deliberately computes both through
 monic product/remainder trees. Passing these arithmetic checks establishes
 exact agreement on tested cases, not a performance advantage. Use repeated
 larger runs and retain raw CSV before drawing any timing conclusion.
+
+### Adaptive starting batch
+
+The full-projective IID adaptive path starts with 64 observations by default
+and doubles the checkpoint only if no factor has appeared. Its maximum sample
+budget remains N-derived. A small start avoids paying for an N^(1/4)-scale
+first batch when the smaller prime factor is much smaller than sqrt(N), while
+still allowing the schedule to grow for balanced factors.
+
+A paired 3-trial-per-case comparison on 16x48, 20x40, 20x20, and 24x24-bit
+semiprimes found 12/12 successes for starts 16, 32, 64, and N^(1/4)/2. Start
+64 took 39.25 ms median overall versus 56.36 ms for N^(1/4)/2. On 16x48 it
+used 1,024 rather than 31,284 median samples; on 20x40 it used 2,048 rather
+than 14,456. It was 7–17% slower on the two balanced cases. The same-run Brent
+Pollard-rho median was 0.464 ms, so this is a T35 adaptive-schedule improvement,
+not evidence that T35 beats Pollard rho. Raw data is preserved in the
+[adaptive-start comparison workflow](https://github.com/peytonc/factor/actions/runs/51248240630).
 
 The separate GitHub Actions workflow
 [`.github/workflows/factor-benchmarks.yml`](../.github/workflows/factor-benchmarks.yml)
