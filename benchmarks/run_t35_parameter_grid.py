@@ -225,6 +225,7 @@ def config_identifier(config: dict[str, Any]) -> str:
         f"start={config['initial_batch']}",
         f"growth={config['batch_growth']:.8g}",
         f"capx={config['max_sample_multiplier']}",
+        f"absolute-cap={config['max_samples']}",
         str(config["backend"]),
     ))
 
@@ -241,7 +242,8 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
         groups.setdefault(key, []).append(row)
         all_key = (
             "ALL", row["sampler"], row["initial_batch"], row["batch_growth"],
-            row["max_sample_multiplier"], row["backend"],
+            row["max_sample_multiplier"], row.get("max_samples_override", ""),
+            row["backend"],
         )
         groups.setdefault(all_key, []).append(row)
 
