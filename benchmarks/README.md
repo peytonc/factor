@@ -153,8 +153,17 @@ reference backend is the default so a standard-library installation remains
 usable; request `--backends python,flint` explicitly to include FLINT.
 
 The FLINT implementation is optional and must be installed with
-`python-flint`. Its discriminant and resultant outputs are checked against
-the pure-Python reference over composite moduli, including semiprime examples.
-Passing these arithmetic checks establishes exact agreement on tested cases,
-not a performance advantage. Use repeated larger runs and retain raw CSV
-before drawing any timing conclusion.
+`python-flint`. Its discriminant and cross-difference outputs are checked
+against the pure-Python reference over composite moduli, including semiprime
+examples. FLINT's native discriminant and resultant methods reject composite
+coefficient moduli, so the implementation deliberately computes both through
+monic product/remainder trees. Passing these arithmetic checks establishes
+exact agreement on tested cases, not a performance advantage. Use repeated
+larger runs and retain raw CSV before drawing any timing conclusion.
+
+The separate GitHub Actions workflow
+[`.github/workflows/factor-benchmarks.yml`](../.github/workflows/factor-benchmarks.yml)
+runs medium-size cases (20x20, 20x28, 24x24, and 24x32 factor bits) and stores
+the raw CSV as a workflow artifact. It can also be launched manually from the
+repository's Actions tab. These sizes remain exploratory and should be
+increased as runtime and memory permit.
