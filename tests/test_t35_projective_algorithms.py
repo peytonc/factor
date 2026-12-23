@@ -292,3 +292,23 @@ def test_iid_projective_sampler_uses_target_only_full_state_draws() -> None:
         assert answer in (5, 7)
         assert stats["iid_samples"] > 0
         assert stats["initialization_gcd_calls"] == stats["iid_samples"]
+
+
+
+def test_batched_coordinate_gcds_extract_factors_before_discriminants() -> None:
+    # Each coordinate alone can certify a factor; a mixed product GCD of N
+    # is recursively subdivided rather than mistaken for failure.
+    for coordinate, expected in (((5, 1), 5), ((7, 1), 7)):
+        roots, factor = affine_roots_from_pairs([coordinate], 35)
+        assert roots is None and factor == expected
+
+    roots, factor = affine_roots_from_pairs([(5, 1), (7, 1)], 35)
+    assert roots is None and factor in (5, 7)
+
+    # A numerator equal to zero modulo N is not itself a proper factor.
+    roots, factor = affine_roots_from_pairs([(0, 1), (1, 1)], 35)
+    assert factor is None and roots == [0, 1]
+    assert factor_from_batch([0], 35, backend="flint") is None
+
+    # The same root-value GCD path is available to affine-only samples.
+    assert factor_from_batch([0, 5, 7], 35, backend="flint") in (5, 7)
