@@ -278,3 +278,16 @@ def test_derivative_gcd_scan_resolves_mixed_batch_before_subdivision() -> None:
     assert stats["batch_recovery_discriminants"] == 1
     assert stats["batch_recovery_derivative_gcds"] > 0
     assert stats["batch_recovery_factor_hits"] > 0
+
+
+
+def test_iid_projective_sampler_uses_target_only_full_state_draws() -> None:
+    pytest.importorskip("flint")
+    for seed in range(8):
+        stats: dict[str, int] = {}
+        answer = factor_iid_projective(
+            5 * 7, Random(seed), multiplier=8, backend="flint", stats=stats
+        )
+        assert answer in (5, 7)
+        assert stats["iid_samples"] > 0
+        assert stats["initialization_gcd_calls"] == stats["iid_samples"]
