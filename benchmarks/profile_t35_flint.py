@@ -242,6 +242,59 @@ def worker(
     }
 
 
+def _compare_native_multipoint(
+    n: int, seed: int, point_count: int, repetitions: int = 3,
+) -> dict[str, Any]:
+    """Compare FLINT's native multi-evaluator with the reusable Python tree.
+
+    Both algorithms evaluate the same derivative at the same points over
+    Z/NZ. The exact value vectors must agree, including nonunit points.
+    """
+    rng = Random(seed)
+    points = [rng.randrange(n) for _ in range(point_count)]
+    ctx = engine._flint_context(n)
+    levels = engine._flint_product_tree(points, n)
+    derivative = levels[-1][0].derivative()
+
+    reference_times: list[int] = []
+    native_times: list[int] = []
+    reference_values = native_values = None
+    for _ in range(repetitions):
+        started = time.perf_counter_ns()
+        reference_values = engine._flint_multipoint_eval(
+            derivative, levels, n
+        )
+        reference_times.append(time.perf_counter_ns() - started)
+
+        started = time.perf_counter_ns()
+        native_values = [
+            int(value) % n
+            for value in derivative.multipoint_evaluate(points)
+        ]
+        native_times.append(time.perf_counter_ns() - started)
+
+        if reference_values != native_values:
+            raise ArithmeticError(
+                "native FLINT multipoint evaluation disagrees with the "
+                "monic remainder-tree reference over composite modulus"
+            )
+
+    return {
+        "point_count": point_count,
+        "reference_remainder_tree_median_ns": sorted(reference_times)[
+            len(reference_times) // 2
+        ],
+        "native_multipoint_median_ns": sorted(native_times)[
+            len(native_times) // 2
+        ],
+        "native_multipoint_speedup": (
+            sorted(reference_times)[len(reference_times) // 2]
+            / max(1, sorted(native_times)[len(native_times) // 2])
+        ),
+        "native_multipoint_exact_match": 1,
+    }
+
+
 def _run_worker(
     implementation: str, n: int, seed: int, initial_batch: int,
     max_samples: int, instrument: bool = False,
@@ -315,6 +368,10 @@ def main() -> None:
                 args.adaptive_sample_multiplier * target_count,
             )
             search_seed = case_seed + 104
+            multipoint_points = min(4096, max(256, target_count // 8))
+            native_multipoint = _compare_native_multipoint(
+                n, case_seed + 105, multipoint_points
+            )
 
             plain = _run_worker(
                 "reference", n, search_seed, initial_batch, max_samples
@@ -370,6 +427,15 @@ def main() -> None:
                 "seed": case_seed,
                 "N": n,
                 "algorithm_seed": search_seed,
+                "native_multipoint_point_count": native_multipoint["point_count"],
+                "reference_remainder_tree_median_ns":
+                    native_multipoint["reference_remainder_tree_median_ns"],
+                "native_multipoint_median_ns":
+                    native_multipoint["native_multipoint_median_ns"],
+                "native_multipoint_speedup":
+                    native_multipoint["native_multipoint_speedup"],
+                "native_multipoint_exact_match":
+                    native_multipoint["native_multipoint_exact_match"],
                 "success": int(success),
                 "python_version": platform.python_version(),
                 "python_flint_version": FLINT_VERSION,
