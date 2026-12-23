@@ -431,6 +431,92 @@ def factor_iid_projective(
     return factor_from_batch(roots, n, backend=backend, stats=stats)
 
 
+def factor_iid_projective_adaptive(
+    n: int, rng: Random, initial_batch: int = 16,
+    max_samples: Optional[int] = None,
+    backend: str = "python",
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
+    """Geometrically sample independent full-projective states until success.
+
+    Uses the same target-only adaptive schedule and discriminant backend as the
+    Berggren walk. The FLINT path updates the discriminant incrementally; the
+    Python reference path recomputes the accumulated batch at each checkpoint.
+    """
+    if n < 9 or n % 2 == 0:
+        raise ValueError("expected an odd composite N >= 9")
+    if initial_batch < 2:
+        raise ValueError("initial_batch must be at least two")
+    if max_samples is not None and max_samples < 1:
+        raise ValueError("max_samples must be positive")
+    if backend not in ("python", "flint"):
+        raise ValueError("backend must be 'python' or 'flint'")
+
+    all_roots: list[int] = []
+    seen_roots: set[int] = set()
+    cumulative_polynomial = None
+    cumulative_discriminant = 1
+    target = initial_batch
+
+    while max_samples is None or (stats or {}).get("iid_samples", 0) < max_samples:
+        used = (stats or {}).get("iid_samples", 0)
+        next_target = target if max_samples is None else min(target, max_samples)
+        new_pairs: list[tuple[int, int]] = []
+        while used + len(new_pairs) < next_target:
+            _bump(stats, "iid_samples")
+            pair, factor = _initial_pair(n, rng, True, stats)
+            if factor is not None:
+                return factor
+            assert pair is not None
+            new_pairs.append(pair)
+
+        roots, factor = affine_roots_from_pairs(new_pairs, n, stats)
+        _bump(stats, "batch_checks")
+        if factor is not None:
+            return factor
+        assert roots is not None
+
+        fresh_roots = [root for root in roots if root not in seen_roots]
+        seen_roots.update(fresh_roots)
+        all_roots.extend(fresh_roots)
+        if backend == "flint":
+            if fresh_roots:
+                had_previous = cumulative_polynomial is not None
+                cumulative_polynomial, cumulative_discriminant = (
+                    _flint_append_discriminant(
+                        cumulative_polynomial, cumulative_discriminant,
+                        fresh_roots, n,
+                    )
+                )
+                _bump(stats, "incremental_discriminant_batches")
+                if had_previous:
+                    _bump(stats, "incremental_cross_resultants")
+                g = gcd(cumulative_discriminant, n)
+                _bump(stats, "discriminant_gcd_calls")
+                if 1 < g < n:
+                    return g
+                if g == n:
+                    _bump(stats, "batch_reprocessed_observations", len(all_roots))
+                    factor = factor_from_batch(
+                        all_roots, n, backend="flint", stats=stats
+                    )
+                    if factor is not None:
+                        return factor
+        else:
+            _bump(stats, "batch_reprocessed_observations", len(all_roots))
+            factor = factor_from_batch(
+                all_roots, n, backend="python", stats=stats
+            )
+            if factor is not None:
+                return factor
+
+        used = (stats or {}).get("iid_samples", 0)
+        if max_samples is not None and used >= max_samples:
+            return None
+        target *= 2
+    return None
+
+
 def _bump(stats: Optional[dict[str, int]], key: str, amount: int = 1) -> None:
     if stats is not None:
         stats[key] = stats.get(key, 0) + amount
