@@ -22,6 +22,7 @@ import math
 import multiprocessing
 import os
 import platform
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -140,6 +141,87 @@ def available_cpu_count() -> int:
         return max(1, len(os.sched_getaffinity(0)))
     except (AttributeError, OSError):
         return max(1, os.cpu_count() or 1)
+
+
+def available_memory_bytes() -> Optional[int]:
+    """Estimate memory available to this process, honoring Linux cgroup limits."""
+    system_available: Optional[int] = None
+    try:
+        with open("/proc/meminfo", "r", encoding="ascii") as handle:
+            for line in handle:
+                if line.startswith("MemAvailable:"):
+                    system_available = int(line.split()[1]) * 1024
+                    break
+    except (OSError, ValueError, IndexError):
+        pass
+
+    cgroup_available: Optional[int] = None
+    try:
+        with open("/sys/fs/cgroup/memory.max", "r", encoding="ascii") as handle:
+            raw_limit = handle.read().strip()
+        with open("/sys/fs/cgroup/memory.current", "r", encoding="ascii") as handle:
+            raw_current = handle.read().strip()
+        if raw_limit != "max":
+            limit, current = int(raw_limit), int(raw_current)
+            if limit > 0:
+                cgroup_available = max(0, limit - current)
+    except (OSError, ValueError):
+        pass
+
+    if cgroup_available is None:
+        try:
+            with open(
+                "/sys/fs/cgroup/memory/memory.limit_in_bytes",
+                "r", encoding="ascii",
+            ) as handle:
+                limit = int(handle.read().strip())
+            with open(
+                "/sys/fs/cgroup/memory/memory.usage_in_bytes",
+                "r", encoding="ascii",
+            ) as handle:
+                current = int(handle.read().strip())
+            if 0 < limit < (1 << 60):
+                cgroup_available = max(0, limit - current)
+        except (OSError, ValueError):
+            pass
+
+    values = [
+        value for value in (system_available, cgroup_available)
+        if value is not None
+    ]
+    return min(values) if values else None
+
+
+def memory_limited_worker_count(
+    requested: int, available_bytes: Optional[int],
+    worker_memory_gib: float, reserve_gib: float,
+) -> int:
+    """Reserve memory per worker and for the operating system."""
+    if available_bytes is None:
+        return requested
+    gib = 1024 ** 3
+    reserve = int(reserve_gib * gib)
+    per_worker = max(1, int(worker_memory_gib * gib))
+    if available_bytes <= reserve:
+        return 1
+    return max(1, min(requested, (available_bytes - reserve) // per_worker))
+
+
+def bounded_test_sample_budget(
+    n: int, config: dict[str, Any], memory_sample_cap: int,
+) -> tuple[int, int, bool]:
+    """Return (N-scaled requested budget, effective cap, whether it was clipped)."""
+    requested = T35Parameters(
+        sampler=config["sampler"],
+        initial_batch=config["initial_batch"],
+        batch_growth=config["batch_growth"],
+        max_sample_multiplier=config["max_sample_multiplier"],
+        max_samples=config.get("max_samples"),
+        backend=config["backend"],
+        seed=0,
+    ).resolved_max_samples(n)
+    effective = min(requested, memory_sample_cap)
+    return requested, effective, effective < requested
 
 
 def _run_t35_worker(
@@ -263,7 +345,9 @@ RUN_FIELDS = [
     "input_mode", "case_index", "factor_bits_min", "factor_bits_max",
     "random_pair_cycle", "random_pair_position", "run_seed",
     "prime_rounds", "prime_generation", "worker_count",
-    "available_cpus", "execution_mode",
+    "available_cpus", "available_memory_gib",
+    "worker_memory_gib", "memory_reserve_gib",
+    "memory_sample_cap", "worker_max_tasks", "execution_mode",
 ]
 
 BASELINE_FIELDS = RUN_FIELDS + [
@@ -282,7 +366,8 @@ RESULT_FIELDS = RUN_FIELDS + [
     "p_bits", "q_bits", "small_factor_bits", "large_factor_bits",
     "factor_bit_gap", "factor_log2_ratio", "config_id", "sampler",
     "initial_batch", "batch_growth", "max_sample_multiplier",
-    "max_samples_override", "max_samples", "backend", "algorithm_seed", "success",
+    "max_samples_override", "sample_budget_target", "max_samples",
+    "sample_budget_capped", "backend", "algorithm_seed", "success",
     "returned_factor_bits", "seconds", "diagnostic_replay_seconds",
     "rho_success", "rho_seconds", "seconds_over_rho",
     "sample_count", "batch_checks", "batch_size_count",
@@ -300,7 +385,9 @@ RESULT_FIELDS = RUN_FIELDS + [
 SUMMARY_FIELDS = [
     "scenario", "small_factor_bits", "large_factor_bits", "factor_bit_gap",
     "sampler", "initial_batch", "batch_growth",
-    "max_sample_multiplier", "max_samples_override", "backend", "trials", "successes",
+    "max_sample_multiplier", "max_samples_override", "memory_sample_cap",
+    "backend", "trials", "successes", "capped_trials",
+    "median_sample_budget_target",
     "success_rate", "median_seconds", "p90_seconds",
     "median_seconds_over_rho", "median_rho_seconds",
     "median_samples", "median_batch_checks",
@@ -328,6 +415,7 @@ def config_identifier(config: dict[str, Any]) -> str:
         f"growth={config['batch_growth']:.8g}",
         f"capx={config['max_sample_multiplier']}",
         f"absolute-cap={config['max_samples']}",
+        f"memory-cap={config['memory_sample_cap']}",
         str(config["backend"]),
     ))
 
@@ -340,19 +428,20 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
             row["scenario"], row["sampler"], row["initial_batch"],
             row["batch_growth"], row["max_sample_multiplier"],
             row.get("max_samples_override", ""), row["backend"],
+            row.get("memory_sample_cap", ""),
         )
         groups.setdefault(key, []).append(row)
         all_key = (
             "ALL", row["sampler"], row["initial_batch"], row["batch_growth"],
             row["max_sample_multiplier"], row.get("max_samples_override", ""),
-            row["backend"],
+            row["backend"], row.get("memory_sample_cap", ""),
         )
         groups.setdefault(all_key, []).append(row)
         small_key = (
             f"small-factor-bits={row['small_factor_bits']}",
             row["sampler"], row["initial_batch"], row["batch_growth"],
             row["max_sample_multiplier"], row.get("max_samples_override", ""),
-            row["backend"],
+            row["backend"], row.get("memory_sample_cap", ""),
         )
         groups.setdefault(small_key, []).append(row)
 
@@ -360,7 +449,10 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
         writer = csv.DictWriter(handle, fieldnames=SUMMARY_FIELDS)
         writer.writeheader()
         for key in sorted(groups, key=lambda x: tuple(str(v) for v in x)):
-            scenario, sampler, initial, growth, multiplier, max_samples_override, backend = key
+            (
+                scenario, sampler, initial, growth, multiplier,
+                max_samples_override, backend, memory_sample_cap,
+            ) = key
             group = groups[key]
 
             def nums(field: str) -> list[float]:
@@ -392,9 +484,18 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
                 "batch_growth": growth,
                 "max_sample_multiplier": multiplier,
                 "max_samples_override": max_samples_override,
+                "memory_sample_cap": memory_sample_cap,
                 "backend": backend,
                 "trials": len(group),
                 "successes": sum(int(row["success"]) for row in group),
+                "capped_trials": sum(
+                    int(row.get("sample_budget_capped", 0) or 0)
+                    for row in group
+                ),
+                "median_sample_budget_target": (
+                    median(nums("sample_budget_target"))
+                    if nums("sample_budget_target") else ""
+                ),
                 "success_rate": sum(int(row["success"]) for row in group) / len(group),
                 "median_seconds": median(seconds) if seconds else "",
                 "p90_seconds": quantile(seconds, 0.90) if seconds else "",
@@ -448,7 +549,23 @@ def main() -> int:
                         help="optional absolute sample cap overriding the N-scaled multiplier")
     parser.add_argument(
         "--workers", type=int, default=None,
-        help="worker processes (default: up to 24, limited by available CPUs)",
+        help="requested worker processes; automatically limited by available RAM",
+    )
+    parser.add_argument(
+        "--worker-memory-gib", type=float, default=3.0,
+        help="RAM reservation per worker for concurrency planning (default: 3 GiB)",
+    )
+    parser.add_argument(
+        "--memory-reserve-gib", type=float, default=6.0,
+        help="RAM reserved for the OS and other applications (default: 6 GiB)",
+    )
+    parser.add_argument(
+        "--memory-sample-cap", type=int, default=8_000_000,
+        help="hard per-test observation ceiling after the N-scaled budget (default: 8000000)",
+    )
+    parser.add_argument(
+        "--worker-max-tasks", type=int, default=4,
+        help="recycle each worker after this many tests to release retained native memory",
     )
     parser.add_argument("--csv", type=Path,
                         default=Path("benchmarks/t35_parameter_grid.csv"))
@@ -505,6 +622,17 @@ def main() -> int:
         parser.error("--max-configurations must be positive")
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be positive")
+    if (
+        not math.isfinite(args.worker_memory_gib)
+        or args.worker_memory_gib <= 0
+        or not math.isfinite(args.memory_reserve_gib)
+        or args.memory_reserve_gib < 0
+    ):
+        parser.error("--worker-memory-gib must be positive and --memory-reserve-gib nonnegative")
+    if args.memory_sample_cap < 1:
+        parser.error("--memory-sample-cap must be positive")
+    if args.worker_max_tasks < 1:
+        parser.error("--worker-max-tasks must be positive")
     if any(item not in SAMPLERS for item in samplers):
         parser.error(f"--samplers must be selected from {','.join(SAMPLERS)}")
     if any(item not in ("python", "flint") for item in backends):
@@ -517,15 +645,41 @@ def main() -> int:
         parser.error("all sample multipliers must be positive")
 
     available_cpus = available_cpu_count()
-    requested_workers = args.workers if args.workers is not None else min(24, available_cpus)
-    workers = min(requested_workers, available_cpus)
-    if args.workers is not None and args.workers > available_cpus:
+    memory_available = available_memory_bytes()
+    requested_workers = (
+        args.workers if args.workers is not None else min(24, available_cpus)
+    )
+    cpu_limited_workers = min(requested_workers, available_cpus)
+    workers = int(memory_limited_worker_count(
+        cpu_limited_workers, memory_available,
+        args.worker_memory_gib, args.memory_reserve_gib,
+    ))
+    available_memory_gib = (
+        round(memory_available / (1024 ** 3), 3)
+        if memory_available is not None else ""
+    )
+    if workers < requested_workers:
         print(json.dumps({
             "event": "worker_limit",
-            "requested_workers": args.workers,
+            "requested_workers": requested_workers,
             "available_cpus": available_cpus,
+            "available_memory_gib": available_memory_gib,
+            "worker_memory_gib": args.worker_memory_gib,
+            "memory_reserve_gib": args.memory_reserve_gib,
             "using_workers": workers,
+            "reason": "CPU affinity and memory reservation",
         }), flush=True)
+    print(json.dumps({
+        "event": "resource_plan",
+        "requested_workers": requested_workers,
+        "available_cpus": available_cpus,
+        "available_memory_gib": available_memory_gib,
+        "worker_count": workers,
+        "worker_memory_gib": args.worker_memory_gib,
+        "memory_reserve_gib": args.memory_reserve_gib,
+        "per_test_memory_sample_cap": args.memory_sample_cap,
+        "worker_max_tasks": args.worker_max_tasks,
+    }), flush=True)
 
     configs: list[dict[str, Any]] = []
     for sampler, initial, growth, multiplier, backend in itertools.product(
@@ -546,6 +700,7 @@ def main() -> int:
             "batch_growth": float(params.batch_growth),
             "max_sample_multiplier": params.max_sample_multiplier,
             "max_samples": args.max_samples,
+            "memory_sample_cap": args.memory_sample_cap,
             "backend": params.backend,
         }
         config["config_id"] = config_identifier(config)
@@ -707,15 +862,8 @@ def main() -> int:
             )
             rho_seconds = float(baseline["rho_seconds"])
             algorithm_seed = case_seed + 0xA0761D6478BD642F
-            effective_cap = T35Parameters(
-                sampler=config["sampler"],
-                initial_batch=config["initial_batch"],
-                batch_growth=config["batch_growth"],
-                max_sample_multiplier=config["max_sample_multiplier"],
-                max_samples=args.max_samples,
-                backend=config["backend"],
-                seed=algorithm_seed,
-            ).resolved_max_samples(n)
+            effective_cap = config["max_samples"]
+            sample_budget_target = config["sample_budget_target"]
             row: dict[str, Any] = {
                 **run_meta,
                 "case_id": case_id,
@@ -738,7 +886,9 @@ def main() -> int:
                 "max_samples_override": (
                     args.max_samples if args.max_samples is not None else ""
                 ),
+                "sample_budget_target": sample_budget_target,
                 "max_samples": effective_cap,
+                "sample_budget_capped": int(effective_cap < sample_budget_target),
                 "backend": config["backend"],
                 "algorithm_seed": algorithm_seed,
                 "success": int(success),
@@ -815,9 +965,16 @@ def main() -> int:
         # Spawn gives each worker a clean interpreter and avoids inheriting
         # native FLINT state from the parent. The parent alone writes CSVs.
         mp_context = multiprocessing.get_context("spawn")
-        with ProcessPoolExecutor(
-            max_workers=workers, mp_context=mp_context
-        ) as executor:
+        executor_options: dict[str, Any] = {
+            "max_workers": workers,
+            "mp_context": mp_context,
+        }
+        # max_tasks_per_child was added in Python 3.11. Keep the package's
+        # declared Python 3.9+ compatibility while using worker recycling on
+        # modern interpreters.
+        if sys.version_info >= (3, 11):
+            executor_options["max_tasks_per_child"] = args.worker_max_tasks
+        with ProcessPoolExecutor(**executor_options) as executor:
             try:
                 for (
                     case_index, scenario, bits_p, bits_q, trial, case_trial,
@@ -861,6 +1018,11 @@ def main() -> int:
                         "prime_generation": "odd_candidate_rejection_miller_rabin",
                         "worker_count": workers,
                         "available_cpus": available_cpus,
+                        "available_memory_gib": available_memory_gib,
+                        "worker_memory_gib": args.worker_memory_gib,
+                        "memory_reserve_gib": args.memory_reserve_gib,
+                        "memory_sample_cap": args.memory_sample_cap,
+                        "worker_max_tasks": args.worker_max_tasks,
                         "execution_mode": "process_pool_spawn",
                     }
 
@@ -920,6 +1082,19 @@ def main() -> int:
                     if args.shuffle_configs:
                         Random(case_seed + 0xD1B54A32D192ED03).shuffle(case_configs)
 
+                    bounded_case_configs = []
+                    for config in case_configs:
+                        per_case_config = dict(config)
+                        requested_budget, effective_budget, was_capped = (
+                            bounded_test_sample_budget(
+                                n, config, args.memory_sample_cap
+                            )
+                        )
+                        per_case_config["sample_budget_target"] = requested_budget
+                        per_case_config["max_samples"] = effective_budget
+                        per_case_config["sample_budget_capped"] = was_capped
+                        bounded_case_configs.append(per_case_config)
+                    case_configs = bounded_case_configs
                     pending = [
                         config for config in case_configs
                         if (case_id, config["config_id"]) not in completed

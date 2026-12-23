@@ -25,12 +25,14 @@ bound for the original Berggren walk.
   only N and T35Parameters; semiprime generation and hidden-factor validation
   are isolated in the benchmark harness.
 - run_t35_parameter_grid.py explores Cartesian products of sampler, startup
-  batch, checkpoint growth, sample budget, and arithmetic backend. It can use
-  a process pool (up to 24 workers by default), runs the Brent Pollard-rho
-  baseline once per generated N, saves raw CSV files from the parent process
-  only, and supports resumable runs. Its randomized factor-size mode uses
-  shuffled balanced cycles so every ordered size pair in the selected range
-  appears once per cycle.
+  batch, checkpoint growth, sample budget, and arithmetic backend. It uses a
+  spawned process pool, but automatically limits concurrency using available
+  RAM as well as CPU affinity. The default planning reservation is 3 GiB per
+  worker plus 6 GiB for the OS. Each test is also capped at 8 million
+  observations by default, and workers are recycled after four tests to
+  release retained native allocations. The parent alone writes CSVs. Its
+  randomized factor-size mode uses shuffled balanced cycles so every ordered
+  size pair in the selected range appears once per cycle.
 - t35_mixing_diagnostics.py computes exact finite-field lag-return
   probabilities and root-start total-variation distances for the projective
   chain. These are finite computations, not a proof of a uniform mixing rate.
@@ -51,16 +53,17 @@ For the optional FLINT backend, install it and compare both implementations:
     # Resume a stopped grid run without repeating completed configurations or rho baselines:
     python benchmarks/run_t35_parameter_grid.py --trials 5 --max-runtime-hours 12 --resume
 
-    # 24-process randomized size experiment; Ctrl+C stops it at a safe checkpoint.
+    # Randomized factor sizes with RAM-aware concurrency and a per-test sample ceiling.
+    # --workers 24 is a request; the runner lowers it when memory is the limiting resource.
     python benchmarks/run_t35_parameter_grid.py --random-factor-bits 32:48 --workers 24 --shuffle-configs \
-      --csv benchmarks/t35_random_results.csv \
-      --baseline-csv benchmarks/t35_random_rho_baselines.csv \
-      --summary-csv benchmarks/t35_random_summary.csv
+      --csv benchmarks/t35_random_v2_results.csv \
+      --baseline-csv benchmarks/t35_random_v2_rho_baselines.csv \
+      --summary-csv benchmarks/t35_random_v2_summary.csv
     # Resume with the exact same arguments plus --resume:
     python benchmarks/run_t35_parameter_grid.py --random-factor-bits 32:48 --workers 24 --shuffle-configs \
-      --csv benchmarks/t35_random_results.csv \
-      --baseline-csv benchmarks/t35_random_rho_baselines.csv \
-      --summary-csv benchmarks/t35_random_summary.csv --resume
+      --csv benchmarks/t35_random_v2_results.csv \
+      --baseline-csv benchmarks/t35_random_v2_rho_baselines.csv \
+      --summary-csv benchmarks/t35_random_v2_summary.csv --resume
     # Example expanded grid:
     python benchmarks/run_t35_parameter_grid.py --scenarios 16x16,16x48,24x24,24x40 --initial-batches 16,32,64,128,256 --growth-factors 1.25,1.5,2,3 --max-sample-multipliers 4,8,16 --samplers iid_projective,iid_affine,berggren_root,berggren_stationary --trials 10 --max-runtime-hours 24
     python benchmarks/t35_mixing_diagnostics.py --primes 5,11,31,101 --max-lag 8 --max-steps 12 --csv benchmarks/t35_lag_diagnostics.csv
@@ -119,13 +122,15 @@ The summary CSV aggregates median and 90th-percentile time, success rate,
 sample counts, and path/work counters per scenario and configuration.
 
 The runner writes and flushes each row so interrupted long runs retain
-their results. `--workers` selects independent worker processes; the default
-is up to 24, limited by the CPUs available to the process. A spawned process
-pool gives each worker a clean interpreter. Workers return measurements to
-the parent, and only the parent writes CSV files, so there are no concurrent
-CSV writers or interleaved worker log messages. The CSV records worker PID,
-worker count, available CPUs, execution mode, factor-size metadata, and all
-T35 configuration settings.
+their results. `--workers` requests independent worker processes; the
+effective count is limited by both CPU affinity and estimated available RAM.
+By default, the runner reserves 3 GiB per worker and 6 GiB for the OS. These
+are conservative planning estimates rather than operating-system hard memory
+limits. The default `--memory-sample-cap 8000000` also caps each individual
+T35 attempt after calculating its normal N-scaled budget. The CSV records the
+uncapped budget, effective sample cap, whether the budget was clipped,
+available memory, worker count, and worker PIDs. Use a new output filename
+when changing the CSV schema or resource policy.
 
 With `--random-factor-bits 32:48`, the runner creates an endless randomized
 workload unless `--cases` is supplied. It shuffles all 289 ordered factor-bit
@@ -138,12 +143,14 @@ both factor bit lengths, smaller/larger factor sizes, the bit-size gap,
 configured number of random bases, so the generated factors are reproducible
 probable primes rather than formal primality certificates.
 
-Press Ctrl+C to stop: queued work is cancelled, already-running jobs are
-collected where possible, and the summary is regenerated from the raw CSV.
-Rerunning the same command with `--resume` starts at the first incomplete
-input and skips its completed configurations while reusing the saved rho
-baseline. Keep the same seed, factor-bit range, prime-round count, parameter
-grid, and output paths when resuming. `--max-runtime-hours` remains available
+On Python 3.11 and newer, workers are restarted after four tests by default
+(`--worker-max-tasks`) to release memory retained by Python and native
+allocators. Press Ctrl+C to stop: queued work is cancelled, already-running
+jobs are collected where possible, and the summary is regenerated from the
+raw CSV. Rerunning the same command with `--resume` starts at the first
+incomplete input and skips its completed configurations while reusing the
+saved rho baseline. Keep the same seed, factor-bit range, prime-round count,
+parameter grid, memory sample cap, and output paths when resuming. `--max-runtime-hours` remains available
 for an automatic stop, but is not needed for a manually controlled run.
 
 ## Arithmetic and interpretation

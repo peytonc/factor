@@ -1,10 +1,12 @@
-"""Tests for randomized and resumable T35 parameter benchmark helpers."""
+"""Tests for randomized, resumable, and memory-aware T35 benchmark helpers."""
 from __future__ import annotations
 
 from random import Random
 
 from benchmarks.run_t35_parameter_grid import (
+    bounded_test_sample_budget,
     is_probable_prime,
+    memory_limited_worker_count,
     next_probable_prime,
     randomized_bit_pair,
 )
@@ -44,3 +46,33 @@ def test_probable_prime_generator_preserves_exact_requested_bit_length() -> None
         assert prime.bit_length() == bits
         assert prime % 2 == 1
         assert is_probable_prime(prime, Random(10000 + bits), rounds=32)
+
+
+def test_memory_limited_worker_count_respects_memory_reserve() -> None:
+    gib = 1024 ** 3
+    assert memory_limited_worker_count(24, 22 * gib, 3.0, 6.0) == 5
+    assert memory_limited_worker_count(24, 5 * gib, 3.0, 6.0) == 1
+    assert memory_limited_worker_count(4, None, 3.0, 6.0) == 4
+
+
+def test_per_test_sample_budget_is_clipped_by_memory_ceiling() -> None:
+    config = {
+        "sampler": "iid_projective",
+        "initial_batch": 16,
+        "batch_growth": 2.0,
+        "max_sample_multiplier": 4,
+        "max_samples": None,
+        "backend": "flint",
+    }
+    requested, effective, capped = bounded_test_sample_budget(
+        101 * 103, config, memory_sample_cap=32
+    )
+    assert requested == 88
+    assert effective == 32
+    assert capped is True
+
+    requested, effective, capped = bounded_test_sample_budget(
+        101 * 103, config, memory_sample_cap=1000
+    )
+    assert requested == effective == 88
+    assert capped is False
