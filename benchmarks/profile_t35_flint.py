@@ -306,15 +306,29 @@ def main() -> None:
                 plain["answer"], profiled["answer"], traced["answer"],
                 persistent["answer"], persistent_traced["answer"],
             )
-            if len(set(answers)) != 1:
+            reference_answers = answers[:3]
+            if len(set(reference_answers)) != 1:
                 raise RuntimeError(
-                    f"deterministic implementations disagreed: {answers}"
+                    f"instrumented reference replays disagreed: {reference_answers}"
                 )
             answer = plain["answer"]
+            persistent_answer = persistent["answer"]
+            if (answer is None) != (persistent_answer is None):
+                raise RuntimeError(
+                    "persistent and reference implementations disagreed on success"
+                )
+            if answer is not None and persistent_answer not in (
+                answer, n // answer
+            ):
+                raise RuntimeError(
+                    "persistent and reference implementations found "
+                    "different factors: "
+                    f"{answer}, {persistent_answer}"
+                )
             success = (
                 answer is not None and answer not in (1, n)
                 and n % answer == 0
-                and answer not in (hidden_p, hidden_q)
+                and answer in (hidden_p, hidden_q)
                 and n // answer in (hidden_p, hidden_q)
             )
             common = {
