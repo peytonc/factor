@@ -18,8 +18,8 @@ from pathlib import Path
 from random import Random
 
 from t35_projective import (
-    brent_pollard_rho, ceil_fourth_root, factor_berggren_walk,
-    factor_iid_projective, target_only_batch_size,
+    brent_pollard_rho, ceil_fourth_root, factor_berggren_adaptive,
+    factor_berggren_walk, factor_iid_projective, target_only_batch_size,
 )
 
 
@@ -150,25 +150,89 @@ def main() -> None:
     parser.add_argument("--scenarios", default="12x12,16x16,12x20")
     parser.add_argument("--trials", type=int, default=3)
     parser.add_argument("--seed", type=int, default=20261222)
+    parser.add_argument("--backends", default="python,flint",
+                        help="comma-separated polynomial backends: python,flint")
+    parser.add_argument("--adaptive-sample-multiplier", type=int, default=8,
+                        help="maximum adaptive observations as a multiple of N^(1/4)")
     parser.add_argument("--csv", type=Path)
     args = parser.parse_args()
+    backends = [item.strip() for item in args.backends.split(",") if item.strip()]
+    if not backends or any(item not in ("python", "flint") for item in backends):
+        parser.error("--backends must contain python and/or flint")
+    if args.adaptive_sample_multiplier < 1:
+        parser.error("--adaptive-sample-multiplier must be positive")
+
     rows = []
     for scenario_index, spec in enumerate(args.scenarios.split(",")):
         bp, bq = (int(x) for x in spec.split("x"))
         for trial in range(args.trials):
             seed = args.seed + scenario_index * 10000 + trial
             n, p_hidden, q_hidden = make_semiprime(bp, bq, Random(seed))
-            # The following closures intentionally capture N and RNG only.
-            algorithms = (
-                ("iid_projective", lambda: (
-                    factor_iid_projective(n, Random(seed + 101)),
-                    {"sample_count": target_only_batch_size(n)})),
-                ("berggren_walk", lambda: (
-                    factor_berggren_walk(n, Random(seed + 202)),
-                    {"sample_count": target_only_batch_size(n),
-                     "walk_steps": target_only_batch_size(n)})),
-                ("brent_pollard_rho", lambda: brent_counted(n, Random(seed + 303))),
-            )
+            target_count = target_only_batch_size(n)
+            algorithms = []
+
+            # Same N and per-method deterministic seed; hidden factors are
+            # retained exclusively by this outer harness for verification.
+            for backend_index, backend in enumerate(backends):
+                iid_seed = seed + 101 + backend_index * 1000
+                algorithms.append((
+                    f"iid_projective_{backend}",
+                    lambda backend=backend, iid_seed=iid_seed: (
+                        factor_iid_projective(n, Random(iid_seed),
+                                              backend=backend),
+                        {"sample_count": target_count},
+                    ),
+                ))
+
+                for stationary in (False, True):
+                    mode = "stationary" if stationary else "root"
+                    walk_seed = seed + 202 + backend_index * 1000 + int(stationary)
+                    def fixed_walk(backend=backend, stationary=stationary,
+                                   walk_seed=walk_seed):
+                        stats: dict[str, int] = {}
+                        answer = factor_berggren_walk(
+                            n, Random(walk_seed), stationary_start=stationary,
+                            stats=stats, backend=backend,
+                        )
+                        return answer, {
+                            "sample_count": stats.get("projective_samples", target_count),
+                            **stats,
+                        }
+                    algorithms.append((
+                        f"berggren_{mode}_{backend}", fixed_walk
+                    ))
+
+                    adaptive_seed = seed + 303 + backend_index * 1000 + int(stationary)
+                    def adaptive_walk(backend=backend, stationary=stationary,
+                                      adaptive_seed=adaptive_seed):
+                        stats: dict[str, int] = {}
+                        answer = factor_berggren_adaptive(
+                            n, Random(adaptive_seed),
+                            initial_batch=max(4, target_count // 4),
+                            max_samples=max(
+                                target_count,
+                                args.adaptive_sample_multiplier * target_count,
+                            ),
+                            stationary_start=stationary,
+                            stats=stats, backend=backend,
+                        )
+                        # Adaptive checkpoints reprocess the cumulative batch.
+                        # walk_steps+1 is the number of unique observations.
+                        return answer, {
+                            "sample_count": stats.get("walk_steps", 0) + 1,
+                            "batch_reprocessed_observations":
+                                stats.get("projective_samples", 0),
+                            **stats,
+                        }
+                    algorithms.append((
+                        f"berggren_adaptive_{mode}_{backend}", adaptive_walk
+                    ))
+
+            algorithms.append((
+                "brent_pollard_rho",
+                lambda: brent_counted(n, Random(seed + 30303)),
+            ))
+
             for name, call in algorithms:
                 answer, seconds, peak_kib, extra = measured(call)
                 success = answer is not None and answer not in (1, n) and n % answer == 0
@@ -182,6 +246,7 @@ def main() -> None:
                                 "estimated_coefficient_products": coeffs,
                                 "remainder_tree_calls_estimate": rems})
                 rows.append(row)
+
     fields = sorted({key for row in rows for key in row})
     if args.csv:
         args.csv.parent.mkdir(parents=True, exist_ok=True)
