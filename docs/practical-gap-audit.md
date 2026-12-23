@@ -1,105 +1,86 @@
-# Practical gap audit: T30–T36 and the current factorization path
+# Practical gap audit: T30–T36
 
-**Status:** implementation review, not a new theorem  
-**Reviewed:** 2026-12-22
+**Status:** engineering and benchmark review; no new theorem proposed.  
+**Scope:** target-only randomized factorization path based on T35/T36.
 
-## Executive finding
+## Executive decision
 
-T35 and T36 provide a sound mathematical route from a projective collision to a factor, and a trajectory-step upper bound for finding a selective collision. The current implementation does not yet turn that bound into a competitive factoring algorithm.
+T35 and T36 form a mathematically meaningful factorization route, but the current experiments do **not** show a practical advantage over Pollard rho. The strongest next step is not another collision theorem. It is to decide whether the original target-tree navigation program (T27–T34) can be turned into a genuinely target-directed implementation.
 
-The limiting gap is factor extraction. The walk needs about \(m=\Theta(\sqrt p)\) observations in the balanced regime, but the current product/remainder-tree implementation uses schoolbook polynomial multiplication and monic long division. The product tree alone performs \(\Theta(m^2)\) coefficient products. With \(m=\Theta(\sqrt p)\), that is \(\Theta(p)\) coefficient products before the remainder tree and recursive recovery are counted. Pollard rho, by contrast, performs a linear number of modular iterations in the collision count and uses constant-sized state.
+The current randomized Berggren walk is best retained as a rigorously motivated experimental algorithm and a useful research result, not presented as a competitive factorizer.
 
-**Decision:** do not add another theorem yet. First remove or measure this implementation bottleneck and establish fair end-to-end benchmarks.
+## Theorem-to-algorithm map
 
-## What the theorems give the algorithm
-
-| Result | Practical contribution | What it does not provide |
+| Result | What it gives a practical implementation | Remaining gap |
 |---|---|---|
-| T30 | The generated modular state orbit is the full primitive-pair space, with the full CRT product. | A short target-specific search or low-cost collision detection. |
-| T31–T34 | Exact-depth reachability, height-aware pruning, and run saturation. | A demonstrated faster target-path search. |
-| T35 | Exact determinant GCD factor extraction; batch collisions are represented by a discriminant; GCD \(N\) can be resolved by subdivision and cross-resultants. | A cheap way to compute the batch discriminant. |
-| T36 | Expected \(O(\sqrt p+\log N)\) selective-collision trajectory steps under its stated sufficiently-large-prime hypotheses. | A bit-complexity bound, a lower bound, explicit constants, or a practical speedup over rho. |
+| T30 | Complete primitive-pair orbit modulo odd N, including the full CRT product. Enables exact stationary initialization using N only. | Full orbit coverage is not a short path or an efficient collision detector. |
+| T31–T34 | Fixed-depth reachability, height-aware pruning, run-count control, and four-run saturation. | No end-to-end target-directed search implementation or performance evidence yet. |
+| T35 | Exact determinant GCD factor certificates; binary discriminant batches; recursive isolation when a batch GCD is N. | Efficient collision detection and factor recovery are still the dominant arithmetic work. |
+| T36 | Expected O(sqrt(p) + log(N)) selective-collision trajectory steps, under its stated sufficiently-large-prime conditions. | This is a step bound, not bit complexity; constants are non-explicit and there is no practical advantage over rho established. |
 
-There are two different algorithmic tracks in the repository. T30–T34 support constrained navigation of the target tree; T35–T36 support a randomized projective-collision factorizer. The current benchmark exercises the latter and does not establish that the former is competitive.
+There are two distinct strategies in this repository. T30–T34 concern constrained navigation toward the known target odd leg. T35–T36 concern a randomized projective collision factorizer. The experiments in this audit test the second strategy. They do not test whether the original target-tree navigation objective is competitive.
 
-## Concrete implementation gaps
+## Changes made
 
-### 1. Batch arithmetic dominates
+1. Added GitHub Actions validation for the complete pytest suite and a reproducible benchmark workflow. Packaging configuration was corrected so editable installation works.
+2. Tightened T35's input condition to the exact modular hypothesis gcd(a,b,N)=1. Integer-primitive pairs remain a special case. This permits residue-pair representatives drawn from the stationary distribution.
+3. Added exact stationary initialization: sample (a,b) uniformly modulo N, return any proper gcd immediately, reject the zero vector, and accept gcd(a,b,N)=1. CRT projects the accepted pair to independent uniform projective points modulo the unknown prime factors.
+4. Kept states homogeneous during the walk. Numerator and denominator coordinates are batch-GCD checked; units are batch-inverted using one modular inverse. Infinity is handled explicitly.
+5. Added optional FLINT acceleration using polynomial products and monic remainder trees over Z/NZ. FLINT's native discriminant and resultant routines reject composite coefficient moduli, so they are deliberately not used.
+6. Added incremental discriminant updates using Disc(PQ)=Disc(P)Disc(Q)Res(P,Q)^2. The cross-resultant is evaluated using monic remainder trees. The independent Python implementation remains the reference.
+7. Added recovery shortcuts: scan individual derivative values and cross-point products for proper GCDs before recursively subdividing a batch whose aggregate GCD is N. Also check both homogeneous coordinates and root values for direct factor certificates.
+8. Added fixed and adaptive Berggren samplers, full-projective and affine IID controls, and an adaptive full-projective IID control using the same geometric schedule and incremental batch machinery.
 
-In benchmarks/t35_projective.py:
+These are implementation changes and exact algebraic optimizations, not additional theorem claims.
 
-- poly_mul is schoolbook multiplication.
-- rem_monic is coefficient-by-coefficient long division.
-- discriminant_mod builds a product tree and evaluates the derivative through a remainder tree.
-- factor_from_batch may additionally recurse through sub-batch discriminants and cross-resultants when a batch GCD is \(N\).
+## What the measurements say
 
-For a balanced product tree with \(m\) linear factors, the schoolbook product-tree coefficient work is already quadratic in \(m\). The current implementation therefore does not realize the trajectory-step complexity as factoring complexity.
+A reproducible GitHub Actions benchmark on 20–32-bit prime factors (four scenarios, two trials each, eight total trials per algorithm) completed successfully. Raw data: [medium benchmark artifact](https://github.com/peytonc/factor/actions/runs/51220514605/artifacts/17615622119). All tested methods returned factors in 8/8 trials.
 
-The algebra is still useful: the monic divisors avoid arbitrary coefficient inversions over \(\mathbb Z/N\mathbb Z\). Any fast replacement must preserve that property or rigorously handle nonunits.
+Aggregate medians from that run:
 
-### 2. The fixed sample budget is not adapted to imbalance
+| Method | Median elapsed time |
+|---|---:|
+| Adaptive Berggren, root start, FLINT | 0.197 s |
+| Adaptive Berggren, stationary start, FLINT | 0.323 s |
+| Adaptive IID full-projective, FLINT | 0.191 s |
+| Fixed IID full-projective, FLINT | 0.352 s |
+| Brent Pollard rho (Python baseline) | 0.072 s |
 
-target_only_batch_size(N) uses approximately \(2N^{1/4}\) samples. Since \(N=pq\),
+These aggregate medians hide substantial scenario variation. In the 20x28-bit and 24x24-bit cases, adaptive IID was faster than adaptive Berggren. In the 24x32-bit case, adaptive Berggren was faster. There is no robust walk advantage in this small sample.
 
-\[
-\frac{N^{1/4}}{\sqrt p} = \left(\frac qp\right)^{1/4}.
-\]
+The fixed N^(1/4) observation budget is particularly wasteful on unbalanced inputs. Adaptive windows reduced the number of observations dramatically in the 24x32-bit scenario compared with fixed Berggren runs. However, adaptive IID can also reduce its budget, and it is therefore the appropriate control; the current data do not establish that the Berggren dependencies help.
 
-This is appropriate in scale for balanced semiprimes but oversamples increasingly as \(q/p\) grows. T36's constants are non-explicit, so a fixed budget also cannot be calibrated directly from the theorem.
+Even the Python Brent baseline is faster overall on this matrix. This is not a fair best-in-class comparison: the baseline is Python, not optimized native Pollard rho, and ECM is not yet included. That makes the present evidence more cautionary, not less. We should not claim the Berggren method beats established factoring algorithms.
 
-A geometric N-only schedule is a sensible practical response. factor_berggren_adaptive now provides such a schedule for bounded experiments or continued search. It reprocesses the accumulated batch at each checkpoint, so it is a sample-budget improvement, not yet an arithmetic-complexity improvement.
+Timing is exploratory: only two trials per scenario, CI runner variability, and Python tracemalloc overhead. tracemalloc does not measure FLINT's full native allocation footprint or process RSS. The factor generator uses deterministic 64-bit Miller–Rabin bases; current medium scenarios keep each factor at most 32 bits. These measurements are not evidence at cryptographic sizes or of T36's asymptotic hypotheses.
 
-### 3. Per-sample affine conversion was doing avoidable work
+## Gaps that remain
 
-The original walk computed a GCD and modular inverse for each denominator. The updated implementation retains homogeneous pairs, checks the product of nonzero denominators, recursively isolates a proper factor if that product GCD is \(N\), and then batch-inverts all remaining unit denominators with one modular inverse.
+### 1. Factoring cost is not trajectory cost
 
-The common point at infinity (denominator zero modulo \(N\)) is omitted. If its numerator is nonunit, its GCD with \(N\) already exposes a factor; the implementation now checks this case explicitly.
+T36 bounds the number of observations. The implementation must still convert projective states, detect collisions, build/update discriminants, perform GCDs, and recover a proper factor if a combined batch GCD is N. Those costs must be reported separately. Current instrumentation is improving but is not yet a complete bit-operation or process-RSS accounting.
 
-This is exact arithmetic, not a probabilistic shortcut. Tests cover unit inversion, mixed-prime denominator products, and infinity handling.
+### 2. Batch recovery remains a major cost
 
-### 4. A stationary start is available without knowing the factors
+The discriminant is a product of pairwise determinant squares. When collisions occur in both prime components, the batch GCD is N even if different pairs expose the two factors. Derivative-GCD scanning helps, but some batches still require fallback subdivision and cross-resultants. The raw CSV should be examined for recovery counts, not just elapsed time.
 
-With stationary_start=True, the implementation samples \((a,b)\) uniformly modulo \(N\), accepts it when \(\gcd(a,b,N)=1\), returns any proper GCD immediately, and resamples the zero vector. By CRT, the accepted pair is uniform in the primitive-pair product; projection to the two projective lines is independent and uniform. The coupled walk therefore starts in its exact stationary distribution.
+### 3. Independent projective sampling is a strong control
 
-This removes the need for a burn-in in the experiment. It is an implementation option, not a new theorem, and should be benchmarked against the historical root start.
+T30 gives the exact CRT state-space structure needed to sample independent uniform projective points without knowing p or q. T35 then turns selective collisions into factors. This route has the same birthday scale without the dependence of a walk. Adaptive IID sampling now uses the same geometric windows and incremental discriminant backend as adaptive Berggren. It is the essential control for deciding whether the walk has any practical value.
 
-## Benchmark evidence is not yet decision-grade
+### 4. The original target-tree objective is not yet tested
 
-The existing benchmark runner's documented example uses three trials and small factor sizes (12–16 bits, with one 12-by-20 unbalanced case). It is a correctness smoke test, not a performance study.
+The repository's stated goal is to factor a known target odd leg by navigating its unique non-trivial Berggren path. The random projective collision experiments do not solve that target-directed search problem. T32's logarithmic run bound, T33's height potential, and T34's four-run saturation may be more directly relevant to that original objective, but an actual target-only search and full cost model are still needed.
 
-Other limitations:
+## Recommended next work
 
-- factor_iid_projective samples only the affine chart, omitting infinity.
-- The walk benchmark has historically used the fixed \(N^{1/4}\) budget and root start; it has not yet compared the new stationary and adaptive modes.
-- Product-tree coefficient work is estimated, while remainder-tree work, GCD calls, modular inversions, and actual walk steps are not fully instrumented.
-- tracemalloc is Python allocation tracing, not process RSS.
-- The Brent baseline is Python code, not a tuned native implementation; ECM is absent.
-- The prime generator uses a deterministic 64-bit Miller–Rabin base set. Do not extend scenarios past that proven range without changing the primality test.
-- T36's finite-field validators check exact small cases, not the external expansion theorem or its unknown exceptional-prime threshold. The current tiny benchmark sizes are not evidence that the asymptotic hypotheses are active.
-
-Do not quote current timing output as evidence of competitiveness.
-
-## Work performed in this audit
-
-1. Added a GitHub Actions workflow to run the complete pytest suite on pushes to main and pull requests.
-2. Fixed setuptools package discovery so pip install -e ".[test]" works; the documentation directories are no longer mistaken for Python packages.
-3. Added exact batch denominator-GCD handling and batch inversion to the Berggren sampler.
-4. Added optional stationary initialization and geometrically growing, target-only sample batches.
-5. Added tests for batch inversion, mixed denominator factors, infinity handling, and adaptive search.
-6. The first full CI run exposed a pre-existing incorrect determinant test example: (1,13) and (1,17) have determinant 4, not a value divisible by 7. The test now uses the intended pair (1,3), (1,17), whose determinant is 14.
-
-The workflow has executed and exposed issues as described above. The final state of the latest full-suite run should be checked in the Actions tab before treating the changes as validated.
-
-## Recommended next work, in order
-
-1. **Make operation counts exact.** Instrument polynomial coefficient products, remainder reductions, GCDs, inversions, walk transitions, and peak process RSS. Record per-stage timings, not just total time.
-2. **Replace the schoolbook polynomial backend.** Evaluate a vetted fast polynomial library over composite moduli. Retain exact cross-checks against the current schoolbook implementation on small semiprimes. Never use a remainder algorithm that silently inverts a nonunit.
-3. **Benchmark the new modes.** Compare root versus stationary initialization and fixed versus adaptive batches on balanced and strongly unbalanced semiprimes.
-4. **Use fair baselines.** Compare against optimized native Brent/Pollard rho and ECM. Keep all searches target-only and retain seeds, raw results, and machine details.
-5. **Revisit the tree-navigation track only with a concrete target-path implementation.** T32–T34 are mathematically valuable, but their contribution to end-to-end performance remains unmeasured.
+1. **Finish a fair adaptive IID versus adaptive Berggren study.** Increase trials, retain per-scenario raw CSV, and record observation counts, direct-coordinate factor hits, derivative scans, fallback subdivisions, and process RSS.
+2. **Use credible baselines.** Add an optimized native Brent/Pollard-rho implementation and an ECM implementation. Search routines must receive N only; factors remain outside the search for verification.
+3. **Make the arithmetic cost explicit.** Measure FLINT operations and process RSS, not only Python-level estimates. Keep the pure-Python implementation as an exact oracle.
+4. **Return to the core target-directed objective.** Build a target-only implementation around the run algebra and height-aware constraints in T27–T34. Compare against the randomized factorizer rather than assuming the collision walk is the right practical route.
+5. **Do not add T37 yet.** A sharper trajectory-step theorem is not valuable unless it changes total factoring cost or enables a new algorithmic capability.
 
 ## Decision gate
 
-Continue investing in the randomized Berggren factorizer only if the optimized batch stage brings total work and memory into a competitive range. If the required all-pairs discriminant remains substantially more expensive than rho, preserve T35–T36 as mathematical results and redirect practical effort toward the deterministic target-tree navigation track or other uses of the modular orbit structure.
-
-No T37 theorem is recommended at this stage.
+If optimized batch arithmetic and a fair native baseline still show no advantage, preserve T35–T36 as strong mathematical contributions and stop spending effort trying to beat rho with the random walk. Redirect engineering toward the original target-tree navigation problem or a different use of the modular orbit structure.
