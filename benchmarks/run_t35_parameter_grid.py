@@ -560,11 +560,11 @@ def main() -> int:
         help="RAM reserved for the OS and other applications (default: 12 GiB)",
     )
     parser.add_argument(
-        "--memory-sample-cap", type=int, default=1_000_000,
-        help="hard per-test observation ceiling after the N-scaled budget (default: 1000000)",
+        "--memory-sample-cap", type=int, default=500_000,
+        help="hard per-test observation ceiling after the N-scaled budget (default: 500000)",
     )
     parser.add_argument(
-        "--worker-max-tasks", type=int, default=2,
+        "--worker-max-tasks", type=int, default=1,
         help="recycle each worker after this many tests to release retained native memory",
     )
     parser.add_argument("--csv", type=Path,

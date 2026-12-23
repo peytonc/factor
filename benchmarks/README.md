@@ -28,8 +28,8 @@ bound for the original Berggren walk.
   batch, checkpoint growth, sample budget, and arithmetic backend. It uses a
   spawned process pool, but automatically limits concurrency using available
   RAM as well as CPU affinity. The conservative default planning reservation
-  is 4 GiB per worker plus 12 GiB for the OS. Each test is capped at 1 million
-  observations by default, and workers are recycled after two tests to
+  is 4 GiB per worker plus 12 GiB for the OS. Each test is capped at 500,000
+  observations by default, and workers are recycled after every test to
   release retained native allocations. The parent alone writes CSVs. Its
   randomized factor-size mode uses shuffled balanced cycles so every ordered
   size pair in the selected range appears once per cycle.
@@ -56,7 +56,7 @@ For the optional FLINT backend, install it and compare both implementations:
     # Conservative randomized run. --workers 24 is a request, not a promise.
     python benchmarks/run_t35_parameter_grid.py --random-factor-bits 32:48 --workers 24 \
       --worker-memory-gib 4 --memory-reserve-gib 12 \
-      --memory-sample-cap 1000000 --worker-max-tasks 2 --shuffle-configs \
+      --memory-sample-cap 500000 --worker-max-tasks 2 --shuffle-configs \
       --csv benchmarks/t35_random_v3_results.csv \
       --baseline-csv benchmarks/t35_random_v3_rho_baselines.csv \
       --summary-csv benchmarks/t35_random_v3_summary.csv
@@ -146,7 +146,7 @@ both factor bit lengths, smaller/larger factor sizes, the bit-size gap,
 configured number of random bases, so the generated factors are reproducible
 probable primes rather than formal primality certificates.
 
-On Python 3.11 and newer, workers are restarted after two tests by default
+On Python 3.11 and newer, workers are restarted after every test by default
 (`--worker-max-tasks`) to release memory retained by Python and native
 allocators. Press Ctrl+C to stop: queued work is cancelled, already-running
 jobs are collected where possible, and the summary is regenerated from the
