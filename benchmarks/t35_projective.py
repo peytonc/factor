@@ -623,9 +623,10 @@ def factor_berggren_adaptive(
         next_target = target if max_samples is None else min(target, max_samples)
         new_states: list[tuple[int, int]] = []
         while len(states) + len(new_states) < next_target:
+            if states or new_states:
+                p, q = _step_pair(p, q, n, rng.randrange(3))
+                _bump(stats, "walk_steps")
             new_states.append((p, q))
-            p, q = _step_pair(p, q, n, rng.randrange(3))
-            _bump(stats, "walk_steps")
         states.extend(new_states)
         _bump(stats, "walk_observations", len(new_states))
 
