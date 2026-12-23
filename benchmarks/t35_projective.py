@@ -420,6 +420,91 @@ def factor_iid_affine(n: int, rng: Random,
     return factor_from_batch(roots, n, backend=backend)
 
 
+def factor_iid_affine_adaptive(
+    n: int, rng: Random, initial_batch: int = 16,
+    max_samples: Optional[int] = None,
+    backend: str = "python",
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
+    """Geometrically sample independent affine residues modulo N.
+
+    The local samples are independent uniform points in F_p and F_q under
+    CRT, using only N. This is the simplest T35 birthday-collision control.
+    FLINT maintains the cumulative discriminant incrementally; the Python
+    backend is retained as a slower reference oracle.
+    """
+    if n < 9 or n % 2 == 0:
+        raise ValueError("expected an odd composite N >= 9")
+    if initial_batch < 2:
+        raise ValueError("initial_batch must be at least two")
+    if max_samples is not None and max_samples < 1:
+        raise ValueError("max_samples must be positive")
+    if backend not in ("python", "flint"):
+        raise ValueError("backend must be 'python' or 'flint'")
+
+    all_roots: list[int] = []
+    seen_roots: set[int] = set()
+    cumulative_polynomial = None
+    cumulative_discriminant = 1
+    target = initial_batch
+    samples_taken = 0
+
+    while max_samples is None or samples_taken < max_samples:
+        next_target = target if max_samples is None else min(target, max_samples)
+        new_roots = [
+            rng.randrange(n) for _ in range(next_target - samples_taken)
+        ]
+        samples_taken += len(new_roots)
+        _bump(stats, "iid_samples", len(new_roots))
+        _bump(stats, "batch_checks")
+
+        direct_factor = _factor_from_product(
+            new_roots, n, stats, "iid_root_value_product"
+        )
+        if direct_factor is not None:
+            return direct_factor
+
+        fresh_roots = [root for root in new_roots if root not in seen_roots]
+        seen_roots.update(fresh_roots)
+        all_roots.extend(fresh_roots)
+
+        if backend == "flint":
+            if fresh_roots:
+                cumulative_polynomial, cumulative_discriminant, local_factor = (
+                    _flint_append_discriminant(
+                        cumulative_polynomial, cumulative_discriminant,
+                        fresh_roots, n, stats,
+                    )
+                )
+                _bump(stats, "incremental_discriminant_batches")
+                if cumulative_polynomial is not None and len(all_roots) > len(fresh_roots):
+                    _bump(stats, "incremental_cross_resultants")
+                if local_factor is not None:
+                    _bump(stats, "incremental_factor_hits")
+                    return local_factor
+                g = gcd(cumulative_discriminant, n)
+                _bump(stats, "discriminant_gcd_calls")
+                if 1 < g < n:
+                    return g
+                if g == n:
+                    factor = factor_from_batch(
+                        all_roots, n, backend="flint", stats=stats
+                    )
+                    if factor is not None:
+                        return factor
+        else:
+            factor = factor_from_batch(
+                all_roots, n, backend="python", stats=stats
+            )
+            if factor is not None:
+                return factor
+
+        if max_samples is not None and samples_taken >= max_samples:
+            return None
+        target *= 2
+    return None
+
+
 def factor_iid_projective(
     n: int, rng: Random, multiplier: int = 2,
     backend: str = "python",
