@@ -7,6 +7,7 @@ from random import Random
 
 from benchmarks.t35_projective import (
     brent_pollard_rho, cross_resultant_mod, discriminant_mod,
+    affine_roots_from_pairs, batch_invert_units, factor_berggren_adaptive,
     factor_berggren_walk, factor_from_batch, factor_iid_projective,
     multipoint_eval, poly_mul, product_tree, rem_monic, target_only_batch_size,
 )
@@ -109,3 +110,55 @@ def test_stationary_walk_samples_are_not_iid() -> None:
     assert stationary_lag_return(5, 1) != Fraction(1, 6)
     assert stationary_lag_return(11, 2) == Fraction(7, 54)
     assert stationary_lag_return(11, 2) != Fraction(1, 12)
+
+
+def test_batch_inversion_matches_individual_inverses() -> None:
+    rng = Random(20261223)
+    for n in (35, 77, 143, 315, 10007 * 10009):
+        values = []
+        while len(values) < 20:
+            value = rng.randrange(1, n)
+            if gcd(value, n) == 1:
+                values.append(value)
+        stats: dict[str, int] = {}
+        inverses = batch_invert_units(values, n, stats)
+        assert inverses == [pow(value, -1, n) for value in values]
+        assert stats["modular_inversions"] == 1
+
+
+def test_homogeneous_batch_conversion_detects_denominator_factors() -> None:
+    # Different denominators expose different prime factors; the combined
+    # product GCD is N, so recursive subdivision must isolate one factor.
+    roots, factor = affine_roots_from_pairs([(1, 5), (2, 7)], 35)
+    assert roots is None
+    assert factor in (5, 7)
+
+    # The common point at infinity is omitted, while finite unit denominators
+    # are converted with one modular inversion.
+    stats: dict[str, int] = {}
+    roots, factor = affine_roots_from_pairs(
+        [(1, 3), (2, 4), (1, 0), (2, 0)], 35, stats
+    )
+    assert factor is None
+    assert roots == [pow(3, -1, 35), 2 * pow(4, -1, 35) % 35]
+    assert stats["infinity_samples"] == 2
+    assert stats["modular_inversions"] == 1
+
+
+def test_stationary_and_adaptive_berggren_searches() -> None:
+    # Both modes are target-only. Geometric batches avoid assuming that
+    # N^(1/4) is the right fixed budget for an unbalanced semiprime.
+    stationary = factor_berggren_walk(
+        101 * 103, Random(20261223), stationary_start=True
+    )
+    assert stationary is None or stationary in (101, 103)
+
+    answers = [
+        factor_berggren_adaptive(
+            5 * 7, Random(seed), initial_batch=4, max_samples=128,
+            stationary_start=stationary_mode,
+        )
+        for stationary_mode in (False, True)
+        for seed in range(6)
+    ]
+    assert all(answer in (5, 7) for answer in answers)
