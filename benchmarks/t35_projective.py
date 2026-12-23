@@ -203,6 +203,48 @@ def _flint_multipoint_eval(poly, levels, n: int) -> list[int]:
     return values
 
 
+def _flint_discriminant_from_tree(levels, n: int) -> int:
+    """Compute the split-root discriminant from an existing product tree."""
+    if len(levels[0]) < 2:
+        return 1
+    polynomial = levels[-1][0]
+    values = _flint_multipoint_eval(polynomial.derivative(), levels, n)
+    product = 1
+    for value in values:
+        product = product * value % n
+    if (len(levels[0]) * (len(levels[0]) - 1) // 2) & 1:
+        product = -product
+    return product % n
+
+
+def _flint_append_discriminant(polynomial, discriminant: int,
+                               roots: Sequence[int], n: int):
+    """Append new distinct roots using Disc(PQ)=Disc(P)Disc(Q)Res(P,Q)^2.
+
+    The cross-resultant is evaluated at the new roots through a monic
+    remainder tree, avoiding FLINT's native resultant routine, which rejects
+    composite coefficient moduli.
+    """
+    xs = sorted({int(root) % n for root in roots})
+    if not xs:
+        return polynomial, discriminant
+    levels = _flint_product_tree(xs, n)
+    batch_polynomial = levels[-1][0]
+    batch_discriminant = _flint_discriminant_from_tree(levels, n)
+    if polynomial is None:
+        return batch_polynomial, batch_discriminant
+
+    cross_values = _flint_multipoint_eval(polynomial, levels, n)
+    cross_resultant = 1
+    for value in cross_values:
+        cross_resultant = cross_resultant * value % n
+
+    updated_discriminant = (
+        discriminant * batch_discriminant * cross_resultant * cross_resultant
+    ) % n
+    return polynomial * batch_polynomial, updated_discriminant
+
+
 def discriminant_mod_flint(roots: Sequence[int], n: int) -> tuple[int, list[int]]:
     """Compute the split-polynomial discriminant with FLINT over Z/nZ.
 
@@ -214,14 +256,7 @@ def discriminant_mod_flint(roots: Sequence[int], n: int) -> tuple[int, list[int]
     if len(xs) < 2:
         return 1, xs
     levels = _flint_product_tree(xs, n)
-    polynomial = levels[-1][0]
-    values = _flint_multipoint_eval(polynomial.derivative(), levels, n)
-    product = 1
-    for value in values:
-        product = product * value % n
-    if (len(xs) * (len(xs) - 1) // 2) & 1:
-        product = -product
-    return product % n, xs
+    return _flint_discriminant_from_tree(levels, n), xs
 
 
 def cross_resultant_mod_flint(
@@ -481,9 +516,9 @@ def factor_berggren_adaptive(
 ) -> Optional[int]:
     """Use geometrically growing, N-only batches until a factor is found.
 
-    This avoids choosing a single N^(1/4) budget for unbalanced inputs and
-    does not require the non-explicit constants in T36. Set max_samples for
-    bounded experiments; None continues until success.
+    The FLINT mode updates the cumulative discriminant incrementally using
+    Disc(PQ)=Disc(P)Disc(Q)Res(P,Q)^2. The Python reference mode retains full
+    batch recomputation so it remains an independent oracle.
     """
     if n < 9 or n % 2 == 0:
         raise ValueError("expected an odd composite N >= 9")
@@ -491,27 +526,70 @@ def factor_berggren_adaptive(
         raise ValueError("initial_batch must be at least two")
     if max_samples is not None and max_samples < 1:
         raise ValueError("max_samples must be positive")
+    if backend not in ("python", "flint"):
+        raise ValueError("backend must be 'python' or 'flint'")
+
     pair, factor = _initial_pair(n, rng, stationary_start, stats)
     if factor is not None:
         return factor
     assert pair is not None
     p, q = pair
     states: list[tuple[int, int]] = []
+    all_roots: list[int] = []
+    seen_roots: set[int] = set()
+    cumulative_polynomial = None
+    cumulative_discriminant = 1
     target = initial_batch
+
     while max_samples is None or len(states) < max_samples:
         next_target = target if max_samples is None else min(target, max_samples)
-        while len(states) < next_target:
-            states.append((p, q))
+        new_states: list[tuple[int, int]] = []
+        while len(states) + len(new_states) < next_target:
+            new_states.append((p, q))
             p, q = _step_pair(p, q, n, rng.randrange(3))
             _bump(stats, "walk_steps")
-        roots, factor = affine_roots_from_pairs(states, n, stats)
+        states.extend(new_states)
+
+        roots, factor = affine_roots_from_pairs(new_states, n, stats)
         _bump(stats, "batch_checks")
         if factor is not None:
             return factor
         assert roots is not None
-        factor = factor_from_batch(roots, n, backend=backend)
-        if factor is not None:
-            return factor
+
+        if backend == "flint":
+            fresh_roots = [root for root in roots if root not in seen_roots]
+            seen_roots.update(fresh_roots)
+            all_roots.extend(fresh_roots)
+            if fresh_roots:
+                cumulative_polynomial, cumulative_discriminant = (
+                    _flint_append_discriminant(
+                        cumulative_polynomial, cumulative_discriminant,
+                        fresh_roots, n,
+                    )
+                )
+                _bump(stats, "incremental_discriminant_batches")
+                _bump(stats, "incremental_cross_resultants",
+                      1 if cumulative_polynomial.degree() >= 2 and len(all_roots) > len(fresh_roots) else 0)
+                g = gcd(cumulative_discriminant, n)
+                _bump(stats, "discriminant_gcd_calls")
+                if 1 < g < n:
+                    return g
+                if g == n:
+                    # A batch GCD of N can combine distinct p- and q-collisions.
+                    # Fall back to T35's exact subdivision only on this path.
+                    _bump(stats, "batch_reprocessed_observations", len(all_roots))
+                    factor = factor_from_batch(all_roots, n, backend="flint")
+                    if factor is not None:
+                        return factor
+        else:
+            fresh_roots = [root for root in roots if root not in seen_roots]
+            seen_roots.update(fresh_roots)
+            all_roots.extend(fresh_roots)
+            _bump(stats, "batch_reprocessed_observations", len(all_roots))
+            factor = factor_from_batch(all_roots, n, backend="python")
+            if factor is not None:
+                return factor
+
         if max_samples is not None and len(states) >= max_samples:
             return None
         target *= 2
