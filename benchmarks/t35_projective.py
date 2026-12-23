@@ -368,6 +368,11 @@ def factor_from_batch(
     if n < 9 or n % 2 == 0:
         raise ValueError("expected an odd composite N >= 9")
     xs = sorted({int(x) % n for x in roots})
+    factor = _factor_from_product(
+        xs, n, stats, "root_value_product"
+    )
+    if factor is not None:
+        return factor
     if len(xs) < 2:
         return None
     if backend == "python":
@@ -431,31 +436,34 @@ def _bump(stats: Optional[dict[str, int]], key: str, amount: int = 1) -> None:
         stats[key] = stats.get(key, 0) + amount
 
 
-def _factor_from_product(values: Sequence[int], n: int,
-                         stats: Optional[dict[str, int]] = None) -> Optional[int]:
-    """Find a proper factor among nonzero residues using batched product GCDs.
+def _factor_from_product(
+    values: Sequence[int], n: int,
+    stats: Optional[dict[str, int]] = None,
+    label: str = "denominator_product",
+) -> Optional[int]:
+    """Find a proper factor among values using a batched product GCD.
 
-    For a semiprime N, a product GCD of N can arise from different values
-    carrying the two different prime factors. Recursively subdividing the
-    values isolates a proper GCD. A nonzero residue cannot itself have GCD N.
+    A product GCD of N can combine values carrying different prime factors;
+    recursive subdivision isolates a proper GCD. A single value divisible by
+    both prime factors (including zero modulo N) is non-informative.
     """
     if not values:
         return None
     product = 1
     for value in values:
         product = product * (value % n) % n
-        _bump(stats, "denominator_product_multiplications")
+        _bump(stats, f"{label}_multiplications")
     g = gcd(product, n)
-    _bump(stats, "denominator_product_gcd_calls")
+    _bump(stats, f"{label}_gcd_calls")
     if 1 < g < n:
         return g
-    if g == 1:
+    if g == 1 or len(values) == 1:
         return None
-    if len(values) == 1:
-        raise ArithmeticError("a nonzero denominator unexpectedly has GCD N")
     midpoint = len(values) // 2
-    return (_factor_from_product(values[:midpoint], n, stats)
-            or _factor_from_product(values[midpoint:], n, stats))
+    return (
+        _factor_from_product(values[:midpoint], n, stats, label)
+        or _factor_from_product(values[midpoint:], n, stats, label)
+    )
 
 
 def batch_invert_units(values: Sequence[int], n: int,
@@ -489,9 +497,8 @@ def affine_roots_from_pairs(
 ) -> tuple[Optional[list[int]], Optional[int]]:
     """Convert homogeneous projective states to affine roots.
 
-    A denominator equal to zero modulo N is the common point at infinity and
-    can be omitted. Any other nonunit denominator exposes a proper factor.
-    Once all denominators are units, batch inversion needs only one inverse.
+    Both coordinates are checked for direct factors. All remaining
+    denominators are units and are inverted with one modular inverse.
     """
     numerators: list[int] = []
     denominators: list[int] = []
@@ -500,8 +507,8 @@ def affine_roots_from_pairs(
         if a == 0 and b == 0:
             raise ValueError("zero vector is not a projective state")
         if b == 0:
-            # At infinity, the numerator must be a unit in every prime
-            # component. Otherwise its GCD with N already exposes a factor.
+            # At infinity, the numerator must be a unit in every component.
+            # Otherwise its GCD with N already exposes a factor.
             g = gcd(a, n)
             _bump(stats, "infinity_numerator_gcd_calls")
             if 1 < g < n:
@@ -512,12 +519,23 @@ def affine_roots_from_pairs(
             continue
         numerators.append(a)
         denominators.append(b)
+
     _bump(stats, "projective_samples", len(pairs))
     _bump(stats, "affine_samples", len(denominators))
 
-    factor = _factor_from_product(denominators, n, stats)
+    # If either coordinate is divisible by exactly one prime component,
+    # it is itself a factor certificate. Batch both coordinate checks.
+    factor = _factor_from_product(
+        numerators, n, stats, "numerator_product"
+    )
     if factor is not None:
         return None, factor
+    factor = _factor_from_product(
+        denominators, n, stats, "denominator_product"
+    )
+    if factor is not None:
+        return None, factor
+
     inverses = batch_invert_units(denominators, n, stats)
     roots = [(a * inverse) % n
              for a, inverse in zip(numerators, inverses)]
