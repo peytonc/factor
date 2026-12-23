@@ -99,9 +99,9 @@ def test_target_only_berggren_sampler() -> None:
 
 def test_affine_denominators_and_determinants() -> None:
     n = 35
-    left, right = (1, 13), (1, 17)
+    left, right = (1, 3), (1, 17)
     assert gcd(left[0] * right[1] - left[1] * right[0], n) == 7
-    assert gcd(13, n) == gcd(17, n) == 1
+    assert gcd(3, n) == gcd(17, n) == 1
 
 
 def test_stationary_walk_samples_are_not_iid() -> None:
