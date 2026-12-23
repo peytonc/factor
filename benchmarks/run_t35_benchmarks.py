@@ -219,9 +219,11 @@ def main() -> None:
                         # Adaptive checkpoints reprocess the cumulative batch.
                         # walk_steps+1 is the number of unique observations.
                         return answer, {
-                            "sample_count": stats.get("walk_steps", 0) + 1,
-                            "batch_reprocessed_observations":
+                            "sample_count": stats.get("walk_observations", 0),
+                            "converted_observations":
                                 stats.get("projective_samples", 0),
+                            "batch_reprocessed_observations":
+                                stats.get("batch_reprocessed_observations", 0),
                             **stats,
                         }
                     algorithms.append((
