@@ -30,6 +30,20 @@ jobs:
           --seed 20261222
           --backends python,flint
           --csv /tmp/t35-ci-benchmarks.csv
+      - name: Smoke-test the parameterized T35 grid runner
+        run: >-
+          python benchmarks/run_t35_parameter_grid.py
+          --scenarios 10x10
+          --trials 1
+          --samplers iid_projective
+          --initial-batches 4,8
+          --growth-factors 2
+          --max-sample-multipliers 2
+          --backends flint
+          --csv /tmp/t35-grid-smoke.csv
+          --baseline-csv /tmp/t35-grid-smoke-rho.csv
+          --summary-csv /tmp/t35-grid-smoke-summary.csv
+          --max-configurations 2
       - name: Preserve benchmark results
         uses: actions/upload-artifact@v4
         with:

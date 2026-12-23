@@ -21,6 +21,13 @@ bound for the original Berggren walk.
   Semiprimes are generated reproducibly; each search routine receives only
   N and its own pseudorandom generator. The known factors are retained only
   by the outer harness for checking whether the returned value is a factor.
+- t35_api.py exposes a parameterized factoring entry point. It receives
+  only N and T35Parameters; semiprime generation and hidden-factor validation
+  are isolated in the benchmark harness.
+- run_t35_parameter_grid.py explores Cartesian products of sampler, startup
+  batch, checkpoint growth, sample budget, and arithmetic backend. It runs the
+  Brent Pollard-rho baseline exactly once per generated N, saves separate raw
+  CSV files, and supports time-limited resumable runs.
 - t35_mixing_diagnostics.py computes exact finite-field lag-return
   probabilities and root-start total-variation distances for the projective
   chain. These are finite computations, not a proof of a uniform mixing rate.
@@ -37,6 +44,11 @@ For the optional FLINT backend, install it and compare both implementations:
     python benchmarks/run_t35_benchmarks.py --backends python,flint --scenarios 12x12,16x16,12x20 --trials 3 --seed 20261222 --csv benchmarks/t35_backends.csv
 
     python benchmarks/compare_adaptive_initial_batches.py --scenarios 16x48,20x40,20x20,24x24 --trials 3 --seed 20261225 --csv benchmarks/t35_adaptive_starts.csv
+    python benchmarks/run_t35_parameter_grid.py --trials 5 --max-runtime-hours 12
+    # Resume a stopped 12-hour run without repeating completed configurations or rho baselines:
+    python benchmarks/run_t35_parameter_grid.py --trials 5 --max-runtime-hours 12 --resume
+    # Example expanded grid:
+    python benchmarks/run_t35_parameter_grid.py --scenarios 16x16,16x48,24x24,24x40 --initial-batches 16,32,64,128,256 --growth-factors 1.25,1.5,2,3 --max-sample-multipliers 4,8,16 --samplers iid_projective,iid_affine,berggren_root,berggren_stationary --trials 10 --max-runtime-hours 24
     python benchmarks/t35_mixing_diagnostics.py --primes 5,11,31,101 --max-lag 8 --max-steps 12 --csv benchmarks/t35_lag_diagnostics.csv
 
     pytest tests/test_t35_projective_algorithms.py
@@ -45,6 +57,63 @@ The scenario 12x20 is unbalanced; 12x12 and 16x16 are balanced.
 The seed and trial order determine both the generated semiprimes and the
 independent per-algorithm random streams. The CSV intentionally does not
 contain the hidden factors or target paths.
+
+## Parameterized factoring API and long-running grid
+
+A standalone call looks like:
+
+    from benchmarks.t35_api import T35Parameters, factorize_t35
+
+    parameters = T35Parameters(
+        sampler="iid_projective",
+        initial_batch=64,
+        batch_growth=2.0,
+        max_sample_multiplier=8,
+        backend="flint",
+        seed=20261226,
+    )
+    factor = factorize_t35(N, parameters)
+
+The API accepts N, an immutable T35Parameters object, and an optional
+diagnostics dictionary. Its parameter axes are:
+
+- sampler: `iid_projective`, `iid_affine`, `berggren_root`,
+  `berggren_stationary`;
+- initial batch: first checkpoint size;
+- batch growth: any finite factor greater than one (not only doubling);
+- maximum sample multiplier: cap relative to the N-only fourth-root target;
+- optional absolute max_samples cap;
+- polynomial backend: standard-library `python` or optional `flint`;
+- RNG seed: deterministic replay.
+
+The grid runner keeps factorization separate from data generation and
+verification. Each generated input has one rho baseline record; the same
+record is joined to every T35 configuration for that input. T35's timed run
+has statistics disabled, then (by default) a deterministic diagnostic replay
+collects counters. The replay's time is reported separately and is not used
+as the algorithm wall time.
+
+Every result row includes N bit length, known factor bit lengths and their
+gap (harness metadata only), sampler/configuration, success, elapsed time,
+sample count, checkpoint-size summaries, duplicate observations, incremental
+discriminant and cross-resultant counts, polynomial merge counts, and the
+complete counter map as JSON. Berggren rows additionally report A/B/C counts,
+generator run count, longest repeated-generator run, and a compact path digest.
+The summary CSV aggregates median and 90th-percentile time, success rate,
+sample counts, and path/work counters per scenario and configuration.
+
+The runner writes and flushes each row so interrupted multi-hour runs retain
+their results. `--max-runtime-hours` stops cleanly at a configuration
+boundary; rerunning the same command with `--resume` skips completed rows
+and reuses the saved rho baseline for each existing input. Keep the same
+scenario, trial, seed, grid, and output paths when resuming. Add new grid
+values in a separate output set if you want a clean experiment.
+
+The prime generator uses seeded Miller-Rabin with a configurable number of
+random bases (32 by default). These are reproducible probable primes, not
+deterministic primality certificates for arbitrary-size inputs. The harness
+records the factor bit sizes after generation but never passes the factors to
+the factoring API.
 
 ## Arithmetic and interpretation
 
