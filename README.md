@@ -60,3 +60,17 @@ in [`proofs/`](proofs/), and its test is `tests/test_tNN_*.py`.
 ## Numerical Validation
 
 Every theorem has an automated numerical validator documented at [`tests/README.md`](tests/README.md).
+
+
+## T35 Computational Experiments
+
+The exact-arithmetic implementation, target-only search comparisons, recursive
+batch-GCD recovery, and finite-state dependence diagnostics are documented in
+[benchmarks/README.md](benchmarks/README.md). The mathematical interpretation
+and limitations are summarized in
+[docs/T35-computational-followup.md](docs/T35-computational-followup.md).
+The next research question is specified in
+[docs/T36-research-prompt.md](docs/T36-research-prompt.md).
+
+These computational additions do not add a quantitative mixing theorem and
+do not claim an improvement over Pollard rho.

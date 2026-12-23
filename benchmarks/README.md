@@ -1,0 +1,100 @@
+# T35 computational follow-up
+
+This directory contains reproducible experiments supporting T35. They are
+not additional theorem statements and do not establish a quantitative mixing
+bound for the original Berggren walk.
+
+## Components
+
+- t35_projective.py implements exact polynomial multiplication and monic
+  remainders in Z/NZ, balanced product and remainder trees, a split
+  polynomial discriminant, cross-resultants, and recursive recovery when a
+  batch GCD equals N.
+- run_t35_benchmarks.py compares independent affine projective samples,
+  a random Berggren walk, and an instrumented Brent Pollard rho baseline.
+  Semiprimes are generated reproducibly; each search routine receives only
+  N and its own pseudorandom generator. The known factors are retained only
+  by the outer harness for checking whether the returned value is a factor.
+- t35_mixing_diagnostics.py computes exact finite-field lag-return
+  probabilities and root-start total-variation distances for the projective
+  chain. These are finite computations, not a proof of a uniform mixing rate.
+
+## Reproduce
+
+From the repository root, run:
+
+    python benchmarks/run_t35_benchmarks.py --scenarios 12x12,16x16,12x20 --trials 3 --seed 20261222 --csv benchmarks/t35_results.csv
+
+    python benchmarks/t35_mixing_diagnostics.py --primes 5,11,31,101 --max-lag 8 --max-steps 12 --csv benchmarks/t35_lag_diagnostics.csv
+
+    pytest tests/test_t35_projective_algorithms.py
+
+The scenario 12x20 is unbalanced; 12x12 and 16x16 are balanced.
+The seed and trial order determine both the generated semiprimes and the
+independent per-algorithm random streams. The CSV intentionally does not
+contain the hidden factors or target paths.
+
+## Arithmetic and interpretation
+
+Polynomial coefficients are represented low-degree first. The discriminant
+is evaluated as the signed product of P'(x_i) at the roots of the monic
+split polynomial P(T)=product(T-x_i). The product/remainder tree is valid
+over composite residue rings because every divisor used in reduction is
+monic; no inverse of an arbitrary coefficient is required.
+
+The polynomial multiplication in this reference implementation is schoolbook
+multiplication. The tree organizes the batch computation and provides a clear
+exact-arithmetic baseline, but this version is not an FFT/NTT implementation
+and does not claim subquadratic coefficient arithmetic or a speed advantage
+over Pollard rho.
+
+### When a batch GCD is N
+
+A batch GCD equal to N means that collisions occurred in both prime
+components; it does not mean that any one pair collided in both. The
+implementation removes duplicate residues modulo N and then recursively
+checks (i) discriminants within the two sub-batches and (ii) cross-resultants
+between them. A proper GCD from any subproblem is a factor. With distinct
+affine residues modulo N, a pair cannot collide modulo both distinct prime
+factors, so any existing selective pair can be isolated by subdivision.
+
+If all remaining pairs collide in both components only because the samples
+were identical modulo N, removing duplicates correctly removes that
+non-informative evidence; another batch is needed.
+
+### What is counted
+
+The benchmark records wall time, Python-traced peak allocation, successes,
+sample count, Berggren walk steps, product-tree multiplication count,
+an estimate of coefficient products in the product tree, remainder-tree
+call count, and Brent rho iterations, modular multiplications, GCD calls,
+and batches. Product-tree operation estimates and rho modular-operation
+counts are different kinds of work; do not compare them as if they were
+identical machine instructions.
+
+tracemalloc measures Python-traced allocations, not process RSS. Timings
+are sensitive to Python version, CPU, interpreter warm-up, and tracing
+overhead. Use repeated runs and retain raw CSV before drawing performance
+conclusions.
+
+## Mathematical limitations
+
+T35 proves factor extraction conditional on a selective projective
+collision. It does not prove that successive observations of one Berggren
+walk are independent or give a quantitative mixing rate. Under a stationary
+uniform start on P^1(F_p), the exact lag-k return probability is
+
+    trace(P_p^k)/(p+1),
+
+where P_p is the transition matrix. It need not equal the IID value
+1/(p+1). The diagnostics compute these quantities for small finite fields.
+
+The coupled walk modulo pq uses the same A/B/C choices in both components.
+Its joint transition is not the product of two independent local chains.
+Consequently, local collision probabilities alone do not determine the
+selective-collision probability.
+
+No result here establishes an improvement over Pollard rho. ECM and GNFS
+are not included as baselines. The present code is a correctness and
+measurement foundation for further work, not a claim of a competitive
+factoring algorithm.

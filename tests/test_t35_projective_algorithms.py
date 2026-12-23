@@ -1,0 +1,111 @@
+"""Exact arithmetic tests for the T35 batch algorithms and dependence diagnostics."""
+from __future__ import annotations
+
+from fractions import Fraction
+from math import gcd
+from random import Random
+
+from benchmarks.t35_projective import (
+    brent_pollard_rho, cross_resultant_mod, discriminant_mod,
+    factor_berggren_walk, factor_from_batch, factor_iid_projective,
+    multipoint_eval, poly_mul, product_tree, rem_monic, target_only_batch_size,
+)
+from benchmarks.t35_mixing_diagnostics import stationary_lag_return
+
+
+def direct_discriminant(roots: list[int], n: int) -> int:
+    xs = sorted({x % n for x in roots})
+    out = 1
+    for i, x in enumerate(xs):
+        for y in xs[i + 1:]:
+            out = out * (x - y) ** 2 % n
+    return out
+
+
+def test_product_and_remainder_tree_over_composite_rings() -> None:
+    for n in (35, 77, 143, 315):
+        roots = [1, 4, 9, 17, 23]
+        levels = product_tree(roots, n)
+        polynomial = levels[-1][0]
+        expected = [1]
+        for x in roots:
+            expected = poly_mul(expected, [(-x) % n, 1], n)
+        assert polynomial == expected
+        derivative = [(i * polynomial[i]) % n for i in range(1, len(polynomial))]
+        assert multipoint_eval(derivative, levels, n) == [
+            sum(derivative[i] * pow(x, i, n) for i in range(len(derivative))) % n
+            for x in roots
+        ]
+        assert rem_monic([8, 7, 6, 5], [3, 1], n) == [
+            (8 - 7 * 3 + 6 * 9 - 5 * 27) % n
+        ]
+
+
+def test_discriminant_matches_exact_vandermonde_product() -> None:
+    cases = (
+        (35, [1, 12, 27, 33]),
+        (77, [2, 5, 18, 41, 63]),
+        (143, [1, 7, 19, 88]),
+        (315, [3, 17, 44, 105, 211]),
+    )
+    for n, roots in cases:
+        delta, unique = discriminant_mod(roots, n)
+        assert unique == sorted(set(roots))
+        assert delta == direct_discriminant(roots, n)
+
+
+def test_cross_resultant_is_product_of_cross_differences() -> None:
+    left, right, n = [2, 12, 21], [4, 17], 35
+    expected = 1
+    for x in left:
+        for y in right:
+            expected = expected * (y - x) % n
+    assert cross_resultant_mod(left, right, n) == expected
+
+
+def test_full_batch_gcd_is_resolved_by_subdivision() -> None:
+    # Points from (1,3), A^5(1,3)=(1,13), A^7(1,3)=(1,17).
+    # Their affine residues modulo 35 are 12, 27, 33. Pair GCDs include 5 and 7,
+    # while the complete discriminant GCD is 35.
+    roots = [12, 27, 33]
+    delta, _ = discriminant_mod(roots, 35)
+    assert gcd(delta, 35) == 35
+    factor = factor_from_batch(roots, 35)
+    assert factor in (5, 7)
+    assert 1 < factor < 35 and 35 % factor == 0
+
+
+def test_duplicates_and_nonselective_batches_do_not_claim_factors() -> None:
+    assert factor_from_batch([12, 12, 12], 35) is None
+    assert factor_from_batch([1, 2, 3, 4], 35) is None
+
+
+def test_target_only_iid_and_rho_searches() -> None:
+    n = 101 * 103
+    assert target_only_batch_size(n) == 22
+    iid = next((factor_iid_projective(n, Random(seed)) for seed in range(100)
+                if factor_iid_projective(n, Random(seed)) is not None), None)
+    assert iid in (101, 103)
+    rho = brent_pollard_rho(n, Random(2026))
+    assert rho in (101, 103)
+
+
+def test_target_only_berggren_sampler() -> None:
+    n = 101 * 103
+    answers = [factor_berggren_walk(n, Random(seed)) for seed in range(100)]
+    assert any(x in (101, 103) for x in answers)
+
+
+def test_affine_denominators_and_determinants() -> None:
+    n = 35
+    left, right = (1, 13), (1, 17)
+    assert gcd(left[0] * right[1] - left[1] * right[0], n) == 7
+    assert gcd(13, n) == gcd(17, n) == 1
+
+
+def test_stationary_walk_samples_are_not_iid() -> None:
+    # Exact finite-state counts: stationary lag probabilities differ from IID.
+    assert stationary_lag_return(5, 1) == Fraction(1, 9)
+    assert stationary_lag_return(5, 1) != Fraction(1, 6)
+    assert stationary_lag_return(11, 2) == Fraction(7, 54)
+    assert stationary_lag_return(11, 2) != Fraction(1, 12)
