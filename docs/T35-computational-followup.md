@@ -19,25 +19,36 @@ values is the discriminant modulo N. Polynomial reduction is by monic
 divisors, so the implementation does not invert arbitrary coefficients in
 the composite ring Z/NZ.
 
-This is an exact reference implementation. Its coefficient multiplication
-is schoolbook; it is not a fast FFT/NTT polynomial package and does not claim
-subquadratic coefficient arithmetic.
+The standard-library backend is an exact reference implementation with
+schoolbook coefficient multiplication. The optional FLINT backend uses
+optimized polynomial multiplication and monic remainder operations over
+Z/NZ. Both backends avoid arbitrary coefficient inversion in the composite
+ring; the FLINT path is the performance-oriented implementation, while the
+standard-library path remains the correctness oracle.
 
 ## Full-batch GCD equal to N
 
 A batch GCD equal to N is ambiguous. It says that the batch has a collision
-in both prime components, potentially through different pairs. The
-implementation resolves this by removing repeated affine residues modulo N,
-then recursively checking:
+in both prime components, potentially through different pairs. The FLINT
+implementation removes repeated affine residues modulo N and builds one
+balanced product tree. It computes the per-root derivative products, which
+are the products of all differences from each root to the other roots.
 
-1. Discriminants of the two sub-batches.
-2. Cross-resultants between the two sub-batches.
+If any derivative has a proper GCD with N, that is already a factor witness.
+Otherwise, an ambiguous derivative with GCD N is resolved through the
+existing tree. The sibling nodes on that leaf's path to the root partition
+all other observations. Their polynomial evaluations either expose a proper
+GCD or identify a GCD-N block, which is descended in place until a single
+pairwise difference is isolated. Cross-block recovery similarly builds the
+right-hand product tree once, evaluates it at all left roots, and descends
+that retained tree for an ambiguous point.
 
-The cross-resultant is the product of all cross differences. Recursively
-splitting both sides isolates a selective pair whenever one exists. For
-distinct residues modulo a squarefree semiprime N=pq, a pair cannot be
-congruent in both prime components: that would make the two residues equal
-modulo N and they would have been deduplicated.
+This avoids recursively rebuilding sub-batch product trees and repeatedly
+recomputing cross-resultants. The added regression constructs four distinct
+units modulo 35 whose individual derivative GCDs are all 35, forcing this
+tree-guided fallback. For distinct residues modulo a squarefree semiprime
+N=pq, no pair can be congruent in both prime components: that would make the
+two residues equal modulo N and they would have been deduplicated.
 
 If no selective pair remains, the routine returns no factor and the caller
 must collect another batch. A GCD equal to N is never reported as a factor.
@@ -90,8 +101,8 @@ reproducible; it does not assert that the Berggren method is competitive.
 The current evidence supports a conservative conclusion:
 
 - T35's projective determinant and discriminant identities are sound.
-- Recursive batch subdivision resolves a GCD of N when a selective pair
-  exists in the batch.
+- Tree-guided subdivision resolves a GCD of N while reusing the existing
+  product tree instead of rebuilding nested sub-batch trees.
 - Successive observations from one walk are dependent.
 - No quantitative mixing theorem for the original forward walk is added.
 - No advantage over optimized Pollard rho is established.
