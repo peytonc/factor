@@ -8,6 +8,31 @@ Work directly on main. Do not create or use other branches.
 
 Begin by inspecting the current HEAD and independently reviewing T35, its computational follow-up, T30, and T31. Treat previous empirical claims as hypotheses to recheck.
 
+## Research outcome (T36)
+
+The central question now has a conditional asymptotic upper bound. For
+distinct primes (P_0le p<q), the original same-letter Berggren trajectory
+satisfies
+[
+mathbb E[	au_{m sel}]=O(sqrt p+log(pq)).
+]
+The bound is from every initial projective state. It uses the squarefree
+expansion theorem for perfect connected Zariski closures and the Markov-chain
+birthday theorem. The one-step singular gap is zero; the proof instead
+establishes a two-step singular contraction through the exact Gram-step
+support.
+
+See the formal statement and proof in
+[theorems/T36-dependent-selective-collisions.md](../theorems/T36-dependent-selective-collisions.md)
+and [proofs/T36-dependent-selective-collisions.md](../proofs/T36-dependent-selective-collisions.md).
+The exact finite checks and external references are recorded in
+[T36-computational-followup.md](T36-computational-followup.md).
+
+The result does not supply a matching lower bound, a Poisson approximation,
+an (O(sqrt p)) bound uniform in arbitrary imbalance, or a practical
+factoring advantage over Pollard rho. Search routines remain factor-blind.
+
+
 ## Central research question
 
 For an odd semiprime N = p q whose factors are unknown, how long does one random Berggren trajectory modulo N take to produce a selective projective collision?

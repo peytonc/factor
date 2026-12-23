@@ -53,6 +53,7 @@ the node whose odd leg equals a known semiprime `a_target` whose factors are unk
 | [T33](theorems/T33-monotone-height-potential-pruning.md) | Monotone Height Potential and Depth-Free Modular Prefix Pruning | Establishes a monotone integer height potential, bounds remaining moves using the known target product, and combines that bound with T31 for safe modular prefix pruning without knowing the target depth. |
 | [T34](theorems/T34-four-run-modular-reachability-saturation.md) | Four-Run Modular Reachability Saturation | Proves every primitive pair residue can reach every other in exactly four C-A-C-A runs modulo odd M, so modular run reachability saturates from four runs onward. |
 | [T35](theorems/T35-projective-determinant-discriminant-factor-extraction.md) | Projective Determinant GCD and Binary Discriminant Factor Extraction | Shows that selective projective collisions reveal a semiprime factor through a determinant GCD, batches all pairwise tests into a binary-form discriminant, and proves uniform stationarity of the random Berggren walk. |
+| [T36](theorems/T36-dependent-selective-collisions.md) | Dependent Selective Collisions in the Coupled Berggren Walk | Uses squarefree expansion and the Markov birthday theorem to prove an expected (O(\sqrt p+\log N)) selective-collision upper bound for sufficiently large prime factors, without assuming independent observations. |
 
 Each ID links to its statement in [`theorems/`](theorems/). Its proof has the same file name
 in [`proofs/`](proofs/), and its test is `tests/test_tNN_*.py`.
@@ -69,8 +70,13 @@ batch-GCD recovery, and finite-state dependence diagnostics are documented in
 [benchmarks/README.md](benchmarks/README.md). The mathematical interpretation
 and limitations are summarized in
 [docs/T35-computational-followup.md](docs/T35-computational-followup.md).
-The next research question is specified in
-[docs/T36-research-prompt.md](docs/T36-research-prompt.md).
+The T36 theorem, independent proof, exact finite validator, and limitations
+are documented in
+[theorems/T36-dependent-selective-collisions.md](theorems/T36-dependent-selective-collisions.md),
+[proofs/T36-dependent-selective-collisions.md](proofs/T36-dependent-selective-collisions.md),
+and [docs/T36-computational-followup.md](docs/T36-computational-followup.md).
 
-These computational additions do not add a quantitative mixing theorem and
-do not claim an improvement over Pollard rho.
+T36 proves an expected (O(\sqrt p+\log N)) selective-collision upper bound
+for sufficiently large distinct prime factors. This is a trajectory-step
+bound, not a factoring bit-complexity result or a claim of improvement over
+Pollard rho.

@@ -19,7 +19,7 @@ New validators: `test_t22_common_suffix_determinant_lattice_fingerprint.py`,
 `test_t32_logarithmic_maximal_run_bound.py`,
 `test_t33_monotone_height_potential_pruning.py`, and
 `test_t34_four_run_modular_reachability_saturation.py`, and
-`test_t35_projective_determinant_discriminant.py`.
+`test_t35_projective_determinant_discriminant.py`. The T36 validator checks the exact Gram-support identities, distinct unipotent fixed lines, all local projective transition formulas including infinity, small coupled state graphs, and exact lag-return/dependence examples. These finite checks do not validate the external expansion or birthday theorems.
 T25 checks exact scalar identities over generated common suffixes. T27 compares closed forms
 and recurrence evaluations with direct transition stepping and checks inverse recovery.
 T28 exhaustively checks the exact A/C pair periods on small rings and verifies CRT synchronization
@@ -57,6 +57,7 @@ pytest tests/test_t33_monotone_height_potential_pruning.py
 pytest tests/test_t34_four_run_modular_reachability_saturation.py
 pytest tests/test_t35_projective_determinant_discriminant.py
 pytest tests/test_t35_projective_algorithms.py
+pytest tests/test_t36_dependent_selective_collisions.py
 pytest -k "t05 or t09"                    # a subset
 pytest -k "t25 or t27 or t28 or t29"
 ```

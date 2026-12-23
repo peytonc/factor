@@ -94,7 +94,27 @@ Its joint transition is not the product of two independent local chains.
 Consequently, local collision probabilities alone do not determine the
 selective-collision probability.
 
-No result here establishes an improvement over Pollard rho. ECM and GNFS
-are not included as baselines. The present code is a correctness and
-measurement foundation for further work, not a claim of a competitive
-factoring algorithm.
+T36 now supplies a theoretical expected selective-collision upper bound
+(O(\sqrt p+\log N)) for the original coupled walk, under its stated
+large-prime hypotheses. That theorem does not change the interpretation of
+these measurements: the benchmark remains a correctness and measurement
+baseline, not evidence of a competitive factoring algorithm. ECM and GNFS
+are not included as baselines.
+
+
+## T36 theoretical result
+
+The T36 proof combines a two-step singular-value contraction, obtained by
+transferring squarefree expansion to the exact Gram-step support, with the
+Markov-chain birthday theorem. It proves an expected
+\(O(\sqrt p+\log N)\) selective-collision upper bound for sufficiently large
+distinct prime factors \(p<q\). It explicitly does not assume independent
+successive observations or replace the coupled operator by a tensor product
+of marginal chains.
+
+The proof and exact finite checks are in
+[../proofs/T36-dependent-selective-collisions.md](../proofs/T36-dependent-selective-collisions.md)
+and [../docs/T36-computational-followup.md](../docs/T36-computational-followup.md).
+The result bounds walk steps only. Determinant/GCD scans, batch discriminants,
+polynomial operations, subdivision, memory, and wall time still need to be
+measured before any factoring-performance comparison.
