@@ -313,72 +313,156 @@ def cross_resultant_mod_flint(
     return value
 
 
+def _flint_descend_ambiguous_node(
+    value: int, levels, level: int, index: int, n: int,
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
+    """Resolve a subtree evaluation whose GCD is already N.
+
+    Every node polynomial is monic and is the product of (T-root) over its
+    leaves. If its value at value has GCD N, descend into its children.
+    A proper child GCD is a factor; a leaf with GCD N would mean a duplicate
+    residue modulo N, which callers remove before building the tree.
+    """
+    if level == 0:
+        raise ArithmeticError(
+            "distinct residues collided modulo every prime component"
+        )
+
+    children = levels[level - 1]
+    for child_index in (2 * index, 2 * index + 1):
+        if child_index >= len(children):
+            continue
+        child_value = int(children[child_index].evaluate(value)) % n
+        child_gcd = gcd(child_value, n)
+        _bump(stats, "batch_recovery_tree_evaluations")
+        _bump(stats, "batch_recovery_tree_gcds")
+        if 1 < child_gcd < n:
+            _bump(stats, "batch_recovery_factor_hits")
+            return child_gcd
+        if child_gcd == n:
+            factor = _flint_descend_ambiguous_node(
+                value, levels, level - 1, child_index, n, stats
+            )
+            if factor is not None:
+                return factor
+    return None
+
+
+def _flint_find_factor_for_leaf(
+    value: int, leaf_index: int, levels, n: int,
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
+    """Find a selective collision against the other leaves of one product tree.
+
+    The sibling nodes on a leaf-to-root path partition all other leaves.
+    Their polynomial evaluations therefore test all possible partners without
+    rebuilding sub-batch product trees. Ambiguous GCD-N blocks are descended
+    in-place through the existing tree.
+    """
+    node_index = leaf_index
+    for level in range(1, len(levels)):
+        sibling_index = node_index ^ 1
+        siblings = levels[level]
+        if sibling_index < len(siblings):
+            sibling_value = int(siblings[sibling_index].evaluate(value)) % n
+            sibling_gcd = gcd(sibling_value, n)
+            _bump(stats, "batch_recovery_tree_evaluations")
+            _bump(stats, "batch_recovery_tree_gcds")
+            if 1 < sibling_gcd < n:
+                _bump(stats, "batch_recovery_factor_hits")
+                return sibling_gcd
+            if sibling_gcd == n:
+                factor = _flint_descend_ambiguous_node(
+                    value, levels, level, sibling_index, n, stats
+                )
+                if factor is not None:
+                    return factor
+        node_index //= 2
+    return None
+
+
 def _resolve_cross_flint(
     left: list[int], right: list[int], n: int,
     stats: Optional[dict[str, int]] = None,
 ) -> Optional[int]:
+    """Resolve cross-block collisions using one reusable product tree.
+
+    The old implementation recursively rebuilt left/right product trees after
+    an aggregate GCD of N. Here we evaluate the right product at all left
+    roots once. If one point's cross-product has GCD N, its right-tree path
+    isolates a single selective partner in logarithmic tree depth.
+    """
     if not left or not right:
         return None
-    cross, values = _flint_cross_resultant_data(left, right, n)
+    right_levels = _flint_product_tree(right, n)
+    left_levels = _flint_product_tree(left, n)
+    right_polynomial = right_levels[-1][0]
+    values = _flint_multipoint_eval(right_polynomial, left_levels, n)
     _bump(stats, "batch_recovery_cross_resultants")
-    # One left point may collide with right-side points in only one prime
-    # component even when the full cross-resultant has GCD N.
-    for value in values:
-        g = gcd(value, n)
+    for value, cross_value in zip(left, values):
+        local_gcd = gcd(cross_value, n)
         _bump(stats, "batch_recovery_cross_point_gcds")
-        if 1 < g < n:
+        if 1 < local_gcd < n:
             _bump(stats, "batch_recovery_factor_hits")
-            return g
-    g = gcd(cross, n)
-    if 1 < g < n:
-        _bump(stats, "batch_recovery_factor_hits")
-        return g
-    if g == 1:
-        return None
-    if len(left) == len(right) == 1:
-        raise ArithmeticError("distinct residues collided modulo both factors")
-    if len(left) >= len(right) and len(left) > 1:
-        mid = len(left) // 2
-        return (_resolve_cross_flint(left[:mid], right, n, stats)
-                or _resolve_cross_flint(left[mid:], right, n, stats))
-    mid = len(right) // 2
-    return (_resolve_cross_flint(left, right[:mid], n, stats)
-            or _resolve_cross_flint(left, right[mid:], n, stats))
+            return local_gcd
+        if local_gcd == n:
+            factor = _flint_descend_ambiguous_node(
+                value, right_levels, len(right_levels) - 1, 0, n, stats
+            )
+            if factor is not None:
+                return factor
+    return None
 
 
 def _resolve_block_flint(
     roots: list[int], n: int,
     stats: Optional[dict[str, int]] = None,
 ) -> Optional[int]:
+    """Resolve a batch discriminant, reusing its product tree on GCD N."""
     if len(roots) < 2:
         return None
-    levels = _flint_product_tree(roots, n)
+    xs = sorted({int(root) % n for root in roots})
+    if len(xs) < 2:
+        return None
+    levels = _flint_product_tree(xs, n)
     delta, derivative_values = _flint_discriminant_data_from_tree(levels, n)
     _bump(stats, "batch_recovery_discriminants")
-    g = gcd(delta, n)
+    batch_gcd = gcd(delta, n)
     _bump(stats, "batch_recovery_discriminant_gcds")
-    if 1 < g < n:
+    if 1 < batch_gcd < n:
         _bump(stats, "batch_recovery_factor_hits")
-        return g
-    if g == 1:
+        return batch_gcd
+    if batch_gcd == 1:
         return None
 
-    # The discriminant is the product of the individual derivative values.
-    # Scan them before recursively rebuilding sub-batch discriminants: one
-    # sample often has a collision in p but none in q (or vice versa).
-    for value in derivative_values:
+    # Scan leaf derivatives first. If none yields a proper factor, at least
+    # one derivative must have GCD N: every prime divisor of N occurs in some
+    # pairwise difference, and a GCD-N batch cannot consist of duplicate
+    # residues because xs is deduplicated modulo N.
+    ambiguous_leaves: list[int] = []
+    for index, value in enumerate(derivative_values):
         local_gcd = gcd(value, n)
         _bump(stats, "batch_recovery_derivative_gcds")
         if 1 < local_gcd < n:
             _bump(stats, "batch_recovery_factor_hits")
             return local_gcd
+        if local_gcd == n:
+            ambiguous_leaves.append(index)
 
-    xs = sorted({int(root) % n for root in roots})
-    mid = len(xs) // 2
-    left, right = xs[:mid], xs[mid:]
-    return (_resolve_block_flint(left, n, stats)
-            or _resolve_block_flint(right, n, stats)
-            or _resolve_cross_flint(left, right, n, stats))
+    # For each ambiguous leaf, its sibling product-tree nodes partition all
+    # other observations. The first nonunit block either exposes a factor or
+    # can be descended without reconstructing any smaller polynomial.
+    for index in ambiguous_leaves:
+        factor = _flint_find_factor_for_leaf(
+            xs[index], index, levels, n, stats
+        )
+        if factor is not None:
+            return factor
+
+    raise ArithmeticError(
+        "discriminant GCD is N but no selective collision was isolated"
+    )
 
 
 def factor_from_batch(
