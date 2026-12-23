@@ -338,6 +338,54 @@ def test_iid_projective_adaptive_default_start_is_64() -> None:
     )
 
 
+
+
+def test_t35_parameterized_api_respects_sample_cap_and_reproducibility() -> None:
+    from benchmarks.t35_api import T35Parameters, factorize_t35
+
+    n = 1009 * 1013
+    params = T35Parameters(
+        sampler="iid_projective",
+        initial_batch=2,
+        batch_growth=1.5,
+        max_samples=7,
+        backend="flint",
+        seed=20261226,
+    )
+    first_stats: dict[str, int] = {}
+    second_stats: dict[str, int] = {}
+    first = factorize_t35(n, params, first_stats)
+    second = factorize_t35(n, params, second_stats)
+    assert first == second
+    assert first is None or (1 < first < n and n % first == 0)
+    assert first_stats["iid_samples"] <= 7
+    assert first_stats["batch_checks"] > 0
+    assert first_stats["parameter_initial_batch"] == 2
+    assert first_stats["parameter_batch_growth"] == 1.5
+
+
+def test_t35_parameters_validate_search_grid_values() -> None:
+    from benchmarks.t35_api import T35Parameters
+
+    with pytest.raises(ValueError, match="batch_growth"):
+        T35Parameters(batch_growth=1.0)
+    with pytest.raises(ValueError, match="initial_batch"):
+        T35Parameters(initial_batch=1)
+    with pytest.raises(ValueError, match="sampler"):
+        T35Parameters(sampler="unknown")
+
+
+def test_fractional_batch_growth_is_monotone_and_reaches_cap() -> None:
+    from benchmarks.t35_projective import _next_batch_target
+
+    target = 2
+    targets = [target]
+    for _ in range(5):
+        target = _next_batch_target(target, 1.1)
+        targets.append(target)
+    assert targets == [2, 3, 4, 5, 6, 7]
+
+
 def test_adaptive_iid_projective_uses_incremental_discriminants() -> None:
     pytest.importorskip("flint")
     stats: dict[str, int] = {}

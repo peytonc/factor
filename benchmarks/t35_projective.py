@@ -7,7 +7,7 @@ harness may retain known factors to verify outputs, but never passes them in.
 """
 from __future__ import annotations
 
-from math import gcd, isqrt
+from math import gcd, isfinite, isqrt
 from random import Random
 from typing import Optional, Sequence
 
@@ -528,6 +528,72 @@ def target_only_batch_size(n: int, multiplier: int = 2) -> int:
     return max(2, multiplier * ceil_fourth_root(n))
 
 
+
+def _validate_batch_growth(batch_growth: float) -> None:
+    """Require a finite growth factor strictly greater than one."""
+    if (
+        not isinstance(batch_growth, (int, float))
+        or not isfinite(float(batch_growth))
+        or batch_growth <= 1
+    ):
+        raise ValueError("batch_growth must be a finite number greater than 1")
+
+
+def _next_batch_target(current: int, batch_growth: float) -> int:
+    """Grow a checkpoint without getting stuck on small fractional factors."""
+    return max(current + 1, int(current * batch_growth))
+
+
+def _record_batch_stats(
+    stats: Optional[dict[str, int]], batch_size: int,
+) -> None:
+    """Record checkpoint sizes without changing the algorithm's decisions."""
+    if stats is None:
+        return
+    _bump(stats, "batch_checks")
+    _bump(stats, "batch_size_count")
+    _bump(stats, "batch_size_total", batch_size)
+    _bump(stats, "batch_size_square_total", batch_size * batch_size)
+    if "batch_size_min" not in stats:
+        stats["batch_size_min"] = batch_size
+    else:
+        stats["batch_size_min"] = min(stats["batch_size_min"], batch_size)
+    stats["batch_size_max"] = max(stats.get("batch_size_max", 0), batch_size)
+
+
+def _record_unique_observations(
+    stats: Optional[dict[str, int]], total: int, fresh: int,
+) -> None:
+    if stats is not None:
+        _bump(stats, "unique_observations", fresh)
+        _bump(stats, "duplicate_observations", total - fresh)
+
+
+def _record_berggren_choice(
+    stats: Optional[dict[str, int]], choice: int,
+    path_state: dict[str, int],
+) -> None:
+    """Summarize the walk path by generator frequencies, runs, and a digest."""
+    if stats is None:
+        return
+    letter = ("A", "B", "C")[choice]
+    _bump(stats, f"berggren_{letter}_steps")
+    if path_state["last_choice"] == choice:
+        path_state["current_run"] += 1
+    else:
+        _bump(stats, "berggren_generator_runs")
+        path_state["last_choice"] = choice
+        path_state["current_run"] = 1
+    stats["berggren_longest_generator_run"] = max(
+        stats.get("berggren_longest_generator_run", 0),
+        path_state["current_run"],
+    )
+    path_state["digest"] = (
+        path_state["digest"] * 3 + choice + 1
+    ) & ((1 << 64) - 1)
+    stats["berggren_path_digest"] = path_state["digest"]
+
+
 def factor_iid_affine(n: int, rng: Random,
                       multiplier: int = 2,
                       backend: str = "python") -> Optional[int]:
@@ -542,6 +608,7 @@ def factor_iid_affine_adaptive(
     max_samples: Optional[int] = None,
     backend: str = "python",
     stats: Optional[dict[str, int]] = None,
+    batch_growth: float = 2.0,
 ) -> Optional[int]:
     """Geometrically sample independent affine residues modulo N.
 
@@ -558,6 +625,7 @@ def factor_iid_affine_adaptive(
         raise ValueError("max_samples must be positive")
     if backend not in ("python", "flint"):
         raise ValueError("backend must be 'python' or 'flint'")
+    _validate_batch_growth(batch_growth)
 
     all_roots: list[int] = []
     seen_roots: set[int] = set()
@@ -573,7 +641,7 @@ def factor_iid_affine_adaptive(
         ]
         samples_taken += len(new_roots)
         _bump(stats, "iid_samples", len(new_roots))
-        _bump(stats, "batch_checks")
+        _record_batch_stats(stats, len(new_roots))
 
         direct_factor = _factor_from_product(
             new_roots, n, stats, "iid_root_value_product"
@@ -582,6 +650,7 @@ def factor_iid_affine_adaptive(
             return direct_factor
 
         fresh_roots = [root for root in new_roots if root not in seen_roots]
+        _record_unique_observations(stats, len(new_roots), len(fresh_roots))
         seen_roots.update(fresh_roots)
         all_roots.extend(fresh_roots)
 
@@ -638,7 +707,7 @@ def factor_iid_affine_adaptive(
 
         if max_samples is not None and samples_taken >= max_samples:
             return None
-        target *= 2
+        target = _next_batch_target(target, batch_growth)
     return None
 
 
@@ -676,6 +745,7 @@ def factor_iid_projective_adaptive(
     max_samples: Optional[int] = None,
     backend: str = "python",
     stats: Optional[dict[str, int]] = None,
+    batch_growth: float = 2.0,
 ) -> Optional[int]:
     """Geometrically sample independent full-projective states until success.
 
@@ -693,6 +763,7 @@ def factor_iid_projective_adaptive(
         raise ValueError("max_samples must be positive")
     if backend not in ("python", "flint"):
         raise ValueError("backend must be 'python' or 'flint'")
+    _validate_batch_growth(batch_growth)
 
     all_roots: list[int] = []
     seen_roots: set[int] = set()
@@ -713,12 +784,13 @@ def factor_iid_projective_adaptive(
             new_pairs.append(pair)
 
         roots, factor = affine_roots_from_pairs(new_pairs, n, stats)
-        _bump(stats, "batch_checks")
+        _record_batch_stats(stats, len(new_pairs))
         if factor is not None:
             return factor
         assert roots is not None
 
         fresh_roots = [root for root in roots if root not in seen_roots]
+        _record_unique_observations(stats, len(roots), len(fresh_roots))
         seen_roots.update(fresh_roots)
         all_roots.extend(fresh_roots)
         if backend == "flint":
@@ -777,7 +849,7 @@ def factor_iid_projective_adaptive(
         samples_taken += len(new_pairs)
         if max_samples is not None and samples_taken >= max_samples:
             return None
-        target *= 2
+        target = _next_batch_target(target, batch_growth)
     return None
 
 
@@ -959,6 +1031,7 @@ def factor_berggren_adaptive(
     stationary_start: bool = False,
     stats: Optional[dict[str, int]] = None,
     backend: str = "python",
+    batch_growth: float = 2.0,
 ) -> Optional[int]:
     """Use geometrically growing, N-only batches until a factor is found.
 
@@ -974,6 +1047,7 @@ def factor_berggren_adaptive(
         raise ValueError("max_samples must be positive")
     if backend not in ("python", "flint"):
         raise ValueError("backend must be 'python' or 'flint'")
+    _validate_batch_growth(batch_growth)
 
     pair, factor = _initial_pair(n, rng, stationary_start, stats)
     if factor is not None:
@@ -986,26 +1060,30 @@ def factor_berggren_adaptive(
     cumulative_polynomial = None
     cumulative_discriminant = 1
     target = initial_batch
+    path_state = {"last_choice": -1, "current_run": 0, "digest": 0}
 
     while max_samples is None or len(states) < max_samples:
         next_target = target if max_samples is None else min(target, max_samples)
         new_states: list[tuple[int, int]] = []
         while len(states) + len(new_states) < next_target:
             if states or new_states:
-                p, q = _step_pair(p, q, n, rng.randrange(3))
+                choice = rng.randrange(3)
+                p, q = _step_pair(p, q, n, choice)
                 _bump(stats, "walk_steps")
+                _record_berggren_choice(stats, choice, path_state)
             new_states.append((p, q))
         states.extend(new_states)
         _bump(stats, "walk_observations", len(new_states))
 
         roots, factor = affine_roots_from_pairs(new_states, n, stats)
-        _bump(stats, "batch_checks")
+        _record_batch_stats(stats, len(new_states))
         if factor is not None:
             return factor
         assert roots is not None
 
         if backend == "flint":
             fresh_roots = [root for root in roots if root not in seen_roots]
+            _record_unique_observations(stats, len(roots), len(fresh_roots))
             seen_roots.update(fresh_roots)
             all_roots.extend(fresh_roots)
             if fresh_roots:
@@ -1068,22 +1146,32 @@ def factor_berggren_adaptive(
 
         if max_samples is not None and len(states) >= max_samples:
             return None
-        target *= 2
+        target = _next_batch_target(target, batch_growth)
     return None
 
 
-def brent_pollard_rho(n: int, rng: Random,
-                      max_iterations: Optional[int] = None,
-                      batch_size: int = 128) -> Optional[int]:
+def brent_pollard_rho(
+    n: int,
+    rng: Random,
+    max_iterations: Optional[int] = None,
+    batch_size: int = 128,
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
     """Brent's batched Pollard rho; limits and choices depend only on N/RNG."""
     if n % 2 == 0:
+        _bump(stats, "rho_even_input_shortcuts")
         return 2
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
     limit = max_iterations or 20 * ceil_fourth_root(n)
     for _ in range(12):
+        _bump(stats, "rho_restarts")
         y, c = rng.randrange(1, n), rng.randrange(1, n)
         g, r, q, steps = 1, 1, 1, 0
 
         def f(x: int) -> int:
+            _bump(stats, "rho_function_evaluations")
+            _bump(stats, "rho_modular_multiplications")
             return (x * x + c) % n
 
         while g == 1 and steps < limit:
@@ -1093,6 +1181,7 @@ def brent_pollard_rho(n: int, rng: Random,
                     break
                 y = f(y)
                 steps += 1
+                _bump(stats, "rho_iterations")
             k = 0
             while k < r and g == 1 and steps < limit:
                 ys = y
@@ -1101,15 +1190,24 @@ def brent_pollard_rho(n: int, rng: Random,
                 for _ in range(block):
                     y = f(y)
                     q = q * abs(x - y) % n
+                    _bump(stats, "rho_modular_multiplications")
                     steps += 1
+                    _bump(stats, "rho_iterations")
                 g = gcd(q, n)
+                _bump(stats, "rho_gcd_calls")
+                _bump(stats, "rho_batch_gcds")
+                _bump(stats, "rho_batches")
                 k += block
             r *= 2
         if g == n:
             while steps < limit:
                 ys = f(ys)
                 steps += 1
+                _bump(stats, "rho_iterations")
+                _bump(stats, "rho_fallback_steps")
                 g = gcd(abs(x - ys), n)
+                _bump(stats, "rho_gcd_calls")
+                _bump(stats, "rho_fallback_gcds")
                 if g > 1:
                     break
         if 1 < g < n:
