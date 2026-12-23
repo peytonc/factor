@@ -360,8 +360,6 @@ def test_t35_parameterized_api_respects_sample_cap_and_reproducibility() -> None
     assert first is None or (1 < first < n and n % first == 0)
     assert first_stats["iid_samples"] <= 7
     assert first_stats["batch_checks"] > 0
-    assert first_stats["parameter_initial_batch"] == 2
-    assert first_stats["parameter_batch_growth"] == 1.5
 
 
 def test_t35_parameters_validate_search_grid_values() -> None:
@@ -369,6 +367,8 @@ def test_t35_parameters_validate_search_grid_values() -> None:
 
     with pytest.raises(ValueError, match="batch_growth"):
         T35Parameters(batch_growth=1.0)
+    with pytest.raises(ValueError, match="batch_growth"):
+        T35Parameters(batch_growth=float("nan"))
     with pytest.raises(ValueError, match="initial_batch"):
         T35Parameters(initial_batch=1)
     with pytest.raises(ValueError, match="sampler"):

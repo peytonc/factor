@@ -7,6 +7,7 @@ separate modules.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from random import Random
 from typing import Optional
 
@@ -72,9 +73,10 @@ class T35Parameters:
             raise ValueError("initial_batch must be at least 2")
         if (
             not isinstance(self.batch_growth, (int, float))
+            or not isfinite(float(self.batch_growth))
             or self.batch_growth <= 1
         ):
-            raise ValueError("batch_growth must be greater than 1")
+            raise ValueError("batch_growth must be a finite number greater than 1")
         if self.max_sample_multiplier < 1:
             raise ValueError("max_sample_multiplier must be positive")
         if self.max_samples is not None and self.max_samples < 1:
@@ -108,16 +110,6 @@ def factorize_t35(
 
     rng = Random(parameters.seed)
     max_samples = parameters.resolved_max_samples(n)
-    common = {
-        "initial_batch": parameters.initial_batch,
-        "max_samples": max_samples,
-        "batch_growth": parameters.batch_growth,
-        "backend": parameters.backend,
-    }
-    if stats is not None:
-        stats.update({f"parameter_{key}": int(value) if isinstance(value, bool) else value
-                      for key, value in common.items()})
-
     if parameters.sampler == "iid_projective":
         return factor_iid_projective_adaptive(
             n,
