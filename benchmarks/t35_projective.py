@@ -203,10 +203,10 @@ def _flint_multipoint_eval(poly, levels, n: int) -> list[int]:
     return values
 
 
-def _flint_discriminant_from_tree(levels, n: int) -> int:
-    """Compute the split-root discriminant from an existing product tree."""
+def _flint_discriminant_data_from_tree(levels, n: int) -> tuple[int, list[int]]:
+    """Return the split-root discriminant and the individual P'(root) values."""
     if len(levels[0]) < 2:
-        return 1
+        return 1, []
     polynomial = levels[-1][0]
     values = _flint_multipoint_eval(polynomial.derivative(), levels, n)
     product = 1
@@ -214,7 +214,28 @@ def _flint_discriminant_from_tree(levels, n: int) -> int:
         product = product * value % n
     if (len(levels[0]) * (len(levels[0]) - 1) // 2) & 1:
         product = -product
-    return product % n
+    return product % n, values
+
+
+def _flint_discriminant_from_tree(levels, n: int) -> int:
+    """Compute the split-root discriminant from an existing product tree."""
+    value, _ = _flint_discriminant_data_from_tree(levels, n)
+    return value
+
+
+def _flint_cross_resultant_data(
+    left: Sequence[int], right: Sequence[int], n: int
+) -> tuple[int, list[int]]:
+    """Return the cross-difference product and per-left-point products."""
+    if not left or not right:
+        return 1, []
+    right_polynomial = _flint_product_tree(right, n)[-1][0]
+    left_tree = _flint_product_tree(left, n)
+    values = _flint_multipoint_eval(right_polynomial, left_tree, n)
+    result = 1
+    for value in values:
+        result = result * value % n
+    return result, values
 
 
 def _flint_append_discriminant(polynomial, discriminant: int,
@@ -263,23 +284,29 @@ def cross_resultant_mod_flint(
     left: Sequence[int], right: Sequence[int], n: int
 ) -> int:
     """Compute the cross-difference product using FLINT monic remainder trees."""
-    if not left or not right:
-        return 1
-    right_polynomial = _flint_product_tree(right, n)[-1][0]
-    left_tree = _flint_product_tree(left, n)
-    values = _flint_multipoint_eval(right_polynomial, left_tree, n)
-    result = 1
-    for value in values:
-        result = result * value % n
-    return result
+    value, _ = _flint_cross_resultant_data(left, right, n)
+    return value
 
 
-def _resolve_cross_flint(left: list[int], right: list[int],
-                         n: int) -> Optional[int]:
+def _resolve_cross_flint(
+    left: list[int], right: list[int], n: int,
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
     if not left or not right:
         return None
-    g = gcd(cross_resultant_mod_flint(left, right, n), n)
+    cross, values = _flint_cross_resultant_data(left, right, n)
+    _bump(stats, "batch_recovery_cross_resultants")
+    # One left point may collide with right-side points in only one prime
+    # component even when the full cross-resultant has GCD N.
+    for value in values:
+        g = gcd(value, n)
+        _bump(stats, "batch_recovery_cross_point_gcds")
+        if 1 < g < n:
+            _bump(stats, "batch_recovery_factor_hits")
+            return g
+    g = gcd(cross, n)
     if 1 < g < n:
+        _bump(stats, "batch_recovery_factor_hits")
         return g
     if g == 1:
         return None
@@ -287,31 +314,51 @@ def _resolve_cross_flint(left: list[int], right: list[int],
         raise ArithmeticError("distinct residues collided modulo both factors")
     if len(left) >= len(right) and len(left) > 1:
         mid = len(left) // 2
-        return (_resolve_cross_flint(left[:mid], right, n)
-                or _resolve_cross_flint(left[mid:], right, n))
+        return (_resolve_cross_flint(left[:mid], right, n, stats)
+                or _resolve_cross_flint(left[mid:], right, n, stats))
     mid = len(right) // 2
-    return (_resolve_cross_flint(left, right[:mid], n)
-            or _resolve_cross_flint(left, right[mid:], n))
+    return (_resolve_cross_flint(left, right[:mid], n, stats)
+            or _resolve_cross_flint(left, right[mid:], n, stats))
 
 
-def _resolve_block_flint(roots: list[int], n: int) -> Optional[int]:
+def _resolve_block_flint(
+    roots: list[int], n: int,
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
     if len(roots) < 2:
         return None
-    delta, xs = discriminant_mod_flint(roots, n)
+    levels = _flint_product_tree(roots, n)
+    delta, derivative_values = _flint_discriminant_data_from_tree(levels, n)
+    _bump(stats, "batch_recovery_discriminants")
     g = gcd(delta, n)
+    _bump(stats, "batch_recovery_discriminant_gcds")
     if 1 < g < n:
+        _bump(stats, "batch_recovery_factor_hits")
         return g
     if g == 1:
         return None
+
+    # The discriminant is the product of the individual derivative values.
+    # Scan them before recursively rebuilding sub-batch discriminants: one
+    # sample often has a collision in p but none in q (or vice versa).
+    for value in derivative_values:
+        local_gcd = gcd(value, n)
+        _bump(stats, "batch_recovery_derivative_gcds")
+        if 1 < local_gcd < n:
+            _bump(stats, "batch_recovery_factor_hits")
+            return local_gcd
+
+    xs = sorted({int(root) % n for root in roots})
     mid = len(xs) // 2
     left, right = xs[:mid], xs[mid:]
-    return (_resolve_block_flint(left, n)
-            or _resolve_block_flint(right, n)
-            or _resolve_cross_flint(left, right, n))
+    return (_resolve_block_flint(left, n, stats)
+            or _resolve_block_flint(right, n, stats)
+            or _resolve_cross_flint(left, right, n, stats))
 
 
 def factor_from_batch(
-    roots: Sequence[int], n: int, backend: str = "python"
+    roots: Sequence[int], n: int, backend: str = "python",
+    stats: Optional[dict[str, int]] = None,
 ) -> Optional[int]:
     """Return a proper factor exposed by an affine projective batch.
 
@@ -326,7 +373,7 @@ def factor_from_batch(
     if backend == "python":
         return _resolve_block(xs, n)
     if backend == "flint":
-        return _resolve_block_flint(xs, n)
+        return _resolve_block_flint(xs, n, stats)
     raise ValueError("backend must be 'python' or 'flint'")
 
 def ceil_fourth_root(n: int) -> int:
@@ -504,7 +551,7 @@ def factor_berggren_walk(
     if factor is not None:
         return factor
     assert roots is not None
-    return factor_from_batch(roots, n, backend=backend)
+    return factor_from_batch(roots, n, backend=backend, stats=stats)
 
 
 def factor_berggren_adaptive(
@@ -579,7 +626,9 @@ def factor_berggren_adaptive(
                     # A batch GCD of N can combine distinct p- and q-collisions.
                     # Fall back to T35's exact subdivision only on this path.
                     _bump(stats, "batch_reprocessed_observations", len(all_roots))
-                    factor = factor_from_batch(all_roots, n, backend="flint")
+                    factor = factor_from_batch(
+                        all_roots, n, backend="flint", stats=stats
+                    )
                     if factor is not None:
                         return factor
         else:
@@ -587,7 +636,9 @@ def factor_berggren_adaptive(
             seen_roots.update(fresh_roots)
             all_roots.extend(fresh_roots)
             _bump(stats, "batch_reprocessed_observations", len(all_roots))
-            factor = factor_from_batch(all_roots, n, backend="python")
+            factor = factor_from_batch(
+                all_roots, n, backend="python", stats=stats
+            )
             if factor is not None:
                 return factor
 
