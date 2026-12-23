@@ -64,9 +64,11 @@ pytest -k "t25 or t27 or t28 or t29"
 
 
 The T35 projective algorithm tests also cover modularly primitive residue
-representatives, batched denominator inversion, exact stationary initialization,
-incremental composite-ring discriminants, derivative-GCD recovery from mixed
-batches, and the independent full-projective sampler. The target-only T35
+representatives, batched numerator/denominator GCD checks, batched denominator
+inversion, exact stationary initialization, incremental composite-ring
+discriminants, per-root derivative and cross-point GCD recovery, adaptive
+affine and full-projective IID sampling, and the independent full-projective
+sampler. The target-only T35
 factoring benchmark and exact finite-state dependence diagnostics are separate
 from theorem assertions. See
 [../benchmarks/README.md](../benchmarks/README.md) for reproducible commands
