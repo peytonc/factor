@@ -254,6 +254,14 @@ def affine_roots_from_pairs(
         if a == 0 and b == 0:
             raise ValueError("zero vector is not a projective state")
         if b == 0:
+            # At infinity, the numerator must be a unit in every prime
+            # component. Otherwise its GCD with N already exposes a factor.
+            g = gcd(a, n)
+            _bump(stats, "infinity_numerator_gcd_calls")
+            if 1 < g < n:
+                return None, g
+            if g == n:
+                raise ValueError("zero vector is not a projective state")
             _bump(stats, "infinity_samples")
             continue
         numerators.append(a)
@@ -317,10 +325,11 @@ def factor_berggren_walk(
     assert pair is not None
     p, q = pair
     states: list[tuple[int, int]] = []
-    for _ in range(count):
+    for index in range(count):
         states.append((p, q))
-        p, q = _step_pair(p, q, n, rng.randrange(3))
-        _bump(stats, "walk_steps")
+        if index + 1 < count:
+            p, q = _step_pair(p, q, n, rng.randrange(3))
+            _bump(stats, "walk_steps")
     roots, factor = affine_roots_from_pairs(states, n, stats)
     if factor is not None:
         return factor
