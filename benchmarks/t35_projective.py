@@ -574,6 +574,7 @@ def factor_berggren_walk(
     states: list[tuple[int, int]] = []
     for index in range(count):
         states.append((p, q))
+        _bump(stats, "walk_observations")
         if index + 1 < count:
             p, q = _step_pair(p, q, n, rng.randrange(3))
             _bump(stats, "walk_steps")
