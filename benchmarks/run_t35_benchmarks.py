@@ -20,6 +20,7 @@ from random import Random
 from t35_projective import (
     brent_pollard_rho, ceil_fourth_root, factor_berggren_adaptive,
     factor_berggren_walk, factor_iid_affine, factor_iid_projective,
+    factor_iid_projective_adaptive,
     target_only_batch_size,
 )
 
@@ -199,6 +200,33 @@ def main() -> None:
                         **stats,
                     }
                 algorithms.append((f"iid_projective_{backend}", iid_projective))
+
+                iid_adaptive_seed = seed + 103 + backend_index * 1000
+                def iid_projective_adaptive(
+                    backend=backend, iid_adaptive_seed=iid_adaptive_seed
+                ):
+                    stats: dict[str, int] = {}
+                    answer = factor_iid_projective_adaptive(
+                        n, Random(iid_adaptive_seed),
+                        initial_batch=max(4, target_count // 4),
+                        max_samples=max(
+                            target_count,
+                            args.adaptive_sample_multiplier * target_count,
+                        ),
+                        backend=backend, stats=stats,
+                    )
+                    return answer, {
+                        "sample_count": stats.get("iid_samples", 0),
+                        "converted_observations":
+                            stats.get("projective_samples", 0),
+                        "batch_reprocessed_observations":
+                            stats.get("batch_reprocessed_observations", 0),
+                        **stats,
+                    }
+                algorithms.append((
+                    f"iid_projective_adaptive_{backend}",
+                    iid_projective_adaptive,
+                ))
 
                 for stationary in (False, True):
                     mode = "stationary" if stationary else "root"
