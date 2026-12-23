@@ -549,6 +549,7 @@ def factor_berggren_adaptive(
             p, q = _step_pair(p, q, n, rng.randrange(3))
             _bump(stats, "walk_steps")
         states.extend(new_states)
+        _bump(stats, "walk_observations", len(new_states))
 
         roots, factor = affine_roots_from_pairs(new_states, n, stats)
         _bump(stats, "batch_checks")
