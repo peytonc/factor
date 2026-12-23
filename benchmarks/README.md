@@ -11,8 +11,8 @@ bound for the original Berggren walk.
   discriminants, cross-resultants, and recursive recovery when a batch GCD
   equals N. The optional FLINT backend uses optimized polynomial products and
   monic remainder trees; it does not call field-only discriminant routines.
-- run_t35_benchmarks.py compares IID samples from the full projective product
-  space, IID samples restricted to the affine chart, root/stationary Berggren
+- run_t35_benchmarks.py compares fixed/adaptive IID affine sampling, IID
+  samples from the full projective product space, root/stationary Berggren
   walks with fixed/adaptive sample schedules, adaptive IID projective sampling,
   and an instrumented Brent rho baseline.
   Semiprimes are generated reproducibly; each search routine receives only
@@ -142,14 +142,16 @@ checks are batched, and all unit denominators are inverted with one modular
 inverse rather than one inverse per sample. The common point at infinity is
 handled separately; a nonunit numerator there directly exposes a factor.
 
-The runner compares IID full-projective and IID affine sampling, adaptive IID
-full-projective sampling, root-start and stationary-start Berggren walks,
-fixed and adaptive batch schedules, and Brent rho. The full-projective
-sampler draws N-primitive residue pairs, which project by CRT to independent
-uniform projective points (including infinity). Adaptive IID and adaptive
-Berggren use the same geometric checkpoint schedule and the same incremental
-discriminant backend, so their collision-search efficiency can be compared
-directly.
+The runner compares IID affine sampling, adaptive IID affine sampling, IID
+full-projective sampling, adaptive IID full-projective sampling, root-start and
+stationary-start Berggren walks, fixed and adaptive batch schedules, and Brent
+rho. Affine samples are independent uniform residues modulo N, so CRT gives
+independent uniform finite-field samples in the two prime components. The
+full-projective sampler instead draws N-primitive residue pairs, which project
+by CRT to independent uniform projective points (including infinity). Adaptive
+IID and adaptive Berggren modes use the same geometric checkpoint schedule
+and incremental discriminant backend, so their collision-search efficiency
+can be compared directly.
 The affine-only sampler remains as a separate control. The runner records
 the selected backend, unique observations, observations converted to affine
 coordinates, actual fallback reprocessing, walk steps, denominator-product
