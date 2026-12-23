@@ -8,7 +8,7 @@ bound for the original Berggren walk.
 
 - t35_projective.py retains a standard-library reference implementation of
   polynomial multiplication, monic remainders, product/remainder trees, split
-  discriminants, cross-resultants, and recursive recovery when a batch GCD
+  discriminants, cross-resultants, and tree-guided recovery when a batch GCD
   equals N. The optional FLINT backend uses optimized polynomial products and
   monic remainder trees; it does not call field-only discriminant routines.
 - run_t35_benchmarks.py compares fixed/adaptive IID affine sampling, IID
@@ -170,10 +170,15 @@ coordinates, actual fallback reprocessing, walk steps, denominator-product
 GCDs, inversions, incremental discriminant batches, wall time, and
 Python-traced peak allocation. The FLINT adaptive path updates the cumulative
 discriminant via Disc(PQ)=Disc(P)Disc(Q)Res(P,Q)^2 and only invokes full
-subdivision when a combined GCD is N. Product-tree coefficient estimates remain
-estimates, not measured FLINT or Python instruction counts. The Python
-reference backend is the default so a standard-library installation remains
-usable; request `--backends python,flint` explicitly to include FLINT.
+subdivision when a combined GCD is N. It defers the cumulative polynomial
+multiplication until after the updated discriminant GCD and recovery checks;
+when that checkpoint finds a factor, the unused merge is skipped. The CSV
+records `incremental_polynomial_merges` and
+`incremental_polynomial_merge_skips` to make this measurable. Product-tree
+coefficient estimates remain estimates, not measured FLINT or Python
+instruction counts. The Python reference backend is the default so a
+standard-library installation remains usable; request `--backends python,flint`
+explicitly to include FLINT.
 
 The FLINT implementation is optional and must be installed with
 `python-flint`. Its discriminant and cross-difference outputs are checked
