@@ -239,9 +239,10 @@ def test_incremental_flint_discriminant_matches_full_recomputation() -> None:
         discriminant = 1
         accumulated: list[int] = []
         for chunk in chunks:
-            polynomial, discriminant = _flint_append_discriminant(
+            polynomial, discriminant, factor = _flint_append_discriminant(
                 polynomial, discriminant, chunk, n
             )
+            assert factor is None or 1 < factor < n
             accumulated.extend(chunk)
             expected, _ = discriminant_mod_flint(accumulated, n)
             assert discriminant == expected
@@ -326,3 +327,30 @@ def test_adaptive_iid_projective_uses_incremental_discriminants() -> None:
     assert stats["batch_checks"] > 0
     assert stats.get("incremental_discriminant_batches", 0) > 0
     assert stats["initialization_gcd_calls"] == stats["iid_samples"]
+
+
+
+def test_incremental_update_scans_per_root_factor_witnesses() -> None:
+    pytest.importorskip("flint")
+    n = 35
+    root_mod_3 = pow(3, -1, n)
+    root_mod_13 = pow(13, -1, n)
+    root_mod_17 = pow(17, -1, n)
+
+    # A single new root's cross-product against the old polynomial can expose
+    # a selective collision without waiting for a full-batch discriminant.
+    polynomial, discriminant, factor = _flint_append_discriminant(
+        None, 1, [root_mod_3], n
+    )
+    assert factor is None
+    polynomial, discriminant, factor = _flint_append_discriminant(
+        polynomial, discriminant, [root_mod_13], n
+    )
+    assert factor == 5
+
+    # Internal derivative products can likewise expose a factor even if the
+    # aggregate batch discriminant includes both prime components.
+    polynomial, discriminant, factor = _flint_append_discriminant(
+        None, 1, [root_mod_3, root_mod_13, root_mod_17], n
+    )
+    assert factor in (5, 7)
