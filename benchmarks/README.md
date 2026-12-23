@@ -142,9 +142,12 @@ handled separately; a nonunit numerator there directly exposes a factor.
 
 The runner compares IID projective sampling, root-start and stationary-start
 Berggren walks, fixed and adaptive batch schedules, and Brent rho. It records
-the selected backend, unique observation count, reprocessed observations for
-adaptive runs, walk steps, denominator-product GCDs, inversions, wall time,
-and Python-traced peak allocation. Product-tree coefficient estimates remain
+the selected backend, unique observations, observations converted to affine
+coordinates, actual fallback reprocessing, walk steps, denominator-product
+GCDs, inversions, incremental discriminant batches, wall time, and
+Python-traced peak allocation. The FLINT adaptive path updates the cumulative
+discriminant via Disc(PQ)=Disc(P)Disc(Q)Res(P,Q)^2 and only invokes full
+subdivision when a combined GCD is N. Product-tree coefficient estimates remain
 estimates, not measured FLINT or Python instruction counts. The Python
 reference backend is the default so a standard-library installation remains
 usable; request `--backends python,flint` explicitly to include FLINT.
