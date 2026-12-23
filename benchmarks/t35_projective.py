@@ -420,6 +420,100 @@ def factor_iid_affine(n: int, rng: Random,
     return factor_from_batch(roots, n, backend=backend)
 
 
+
+def factor_iid_affine_adaptive(
+    n: int, rng: Random, initial_batch: int = 16,
+    max_samples: Optional[int] = None,
+    backend: str = "python",
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
+    """Use geometrically growing independent affine samples.
+
+    Each sample is uniform in Z/NZ, so CRT gives independent uniform
+    observations in F_p and F_q.  The FLINT path maintains the exact
+    cumulative split discriminant and scans per-root certificates as well.
+    """
+    if n < 9 or n % 2 == 0:
+        raise ValueError("expected an odd composite N >= 9")
+    if initial_batch < 2:
+        raise ValueError("initial_batch must be at least two")
+    if max_samples is not None and max_samples < 1:
+        raise ValueError("max_samples must be positive")
+    if backend not in ("python", "flint"):
+        raise ValueError("backend must be 'python' or 'flint'")
+
+    all_roots: list[int] = []
+    seen_roots: set[int] = set()
+    cumulative_polynomial = None
+    cumulative_discriminant = 1
+    target = initial_batch
+    samples_taken = 0
+
+    while max_samples is None or samples_taken < max_samples:
+        next_target = target if max_samples is None else min(target, max_samples)
+        new_roots = [
+            rng.randrange(n)
+            for _ in range(next_target - samples_taken)
+        ]
+        samples_taken += len(new_roots)
+        _bump(stats, "iid_samples", len(new_roots))
+        _bump(stats, "batch_checks")
+
+        # A sampled residue can itself expose a factor.  Recursive product
+        # GCD isolation handles mixed p- and q-divisible samples exactly.
+        factor = _factor_from_product(
+            new_roots, n, stats, "iid_value_product"
+        )
+        if factor is not None:
+            return factor
+
+        # Remove duplicates both within this batch and across checkpoints.
+        fresh_roots: list[int] = []
+        for value in new_roots:
+            root = int(value) % n
+            if root not in seen_roots:
+                seen_roots.add(root)
+                fresh_roots.append(root)
+        all_roots.extend(fresh_roots)
+
+        if backend == "flint":
+            if fresh_roots:
+                had_previous = cumulative_polynomial is not None
+                (cumulative_polynomial, cumulative_discriminant,
+                 local_factor) = _flint_append_discriminant(
+                    cumulative_polynomial, cumulative_discriminant,
+                    fresh_roots, n, stats,
+                )
+                _bump(stats, "incremental_discriminant_batches")
+                if local_factor is not None:
+                    _bump(stats, "incremental_factor_hits")
+                    return local_factor
+                if had_previous:
+                    _bump(stats, "incremental_cross_resultants")
+                g = gcd(cumulative_discriminant, n)
+                _bump(stats, "discriminant_gcd_calls")
+                if 1 < g < n:
+                    return g
+                if g == n:
+                    factor = factor_from_batch(
+                        all_roots, n, backend="flint", stats=stats
+                    )
+                    if factor is not None:
+                        return factor
+        else:
+            factor = factor_from_batch(
+                all_roots, n, backend="python", stats=stats
+            )
+            if factor is not None:
+                return factor
+
+        if max_samples is not None and samples_taken >= max_samples:
+            return None
+        target *= 2
+
+    return None
+
+
 def factor_iid_projective(
     n: int, rng: Random, multiplier: int = 2,
     backend: str = "python",

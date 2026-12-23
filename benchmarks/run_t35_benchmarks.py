@@ -19,7 +19,8 @@ from random import Random
 
 from t35_projective import (
     brent_pollard_rho, ceil_fourth_root, factor_berggren_adaptive,
-    factor_berggren_walk, factor_iid_affine, factor_iid_projective,
+    factor_berggren_walk, factor_iid_affine, factor_iid_affine_adaptive,
+    factor_iid_projective,
     factor_iid_projective_adaptive,
     target_only_batch_size,
 )
@@ -184,6 +185,27 @@ def main() -> None:
                                           backend=backend),
                         {"sample_count": target_count},
                     ),
+                ))
+
+                adaptive_affine_seed = seed + 111 + backend_index * 1000
+                def adaptive_affine(backend=backend,
+                                    adaptive_affine_seed=adaptive_affine_seed):
+                    stats: dict[str, int] = {}
+                    answer = factor_iid_affine_adaptive(
+                        n, Random(adaptive_affine_seed),
+                        initial_batch=max(4, target_count // 4),
+                        max_samples=max(
+                            target_count,
+                            args.adaptive_sample_multiplier * target_count,
+                        ),
+                        backend=backend, stats=stats,
+                    )
+                    return answer, {
+                        "sample_count": stats.get("iid_samples", 0),
+                        **stats,
+                    }
+                algorithms.append((
+                    f"iid_affine_adaptive_{backend}", adaptive_affine
                 ))
 
                 iid_projective_seed = seed + 102 + backend_index * 1000

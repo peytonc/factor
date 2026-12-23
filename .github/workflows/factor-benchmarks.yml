@@ -8,6 +8,12 @@ on:
       - "benchmarks/**"
       - "pyproject.toml"
       - ".github/workflows/factor-benchmarks.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "benchmarks/**"
+      - "pyproject.toml"
+      - ".github/workflows/factor-benchmarks.yml"
 
 permissions:
   contents: read

@@ -176,3 +176,37 @@ runs medium-size cases (20x20, 20x28, 24x24, and 24x32 factor bits) and stores
 the raw CSV as a workflow artifact. It can also be launched manually from the
 repository's Actions tab. These sizes remain exploratory and should be
 increased as runtime and memory permit.
+
+
+## Adaptive affine IID factorization
+
+`factor_iid_affine_adaptive` samples independent residues directly in
+`Z/NZ`, instead of generating a Berggren path or sampling and normalizing
+full projective vectors. By CRT, each sample is independently uniform in
+`F_p x F_q). In a prime component the affine sample space has exactly
+`ell` values, so the probability of at least one collision after `m`
+independent samples is
+
+```
+C_ell(m) = 1 - product_{j=0}^{m-1} (1 - j/ell)
+```
+
+for `m <= ell`. A collision in exactly one component is detected by the
+GCD of the split-polynomial discriminant with `N`. This is the affine
+specialization of T35 with all projective denominators equal to one. The
+affine chart omits infinity, so its per-component birthday probability is
+slightly higher than uniform sampling from the full projective line.
+
+The sampler uses geometrically growing checkpoints. Its FLINT backend
+maintains the cumulative discriminant using
+`Disc(PQ)=Disc(P)Disc(Q)Res(P,Q)^2`, scans individual new-root collision
+certificates, and invokes exact T35 subdivision if an aggregate batch GCD is
+`N`. It uses only `N` and its random generator. Unlike the Berggren walk,
+it needs no trajectory state, projective normalization, denominator
+inversion, or mixing assumption.
+
+The medium benchmark now compares this adaptive affine sampler against
+fixed affine sampling, full-projective IID sampling, adaptive full-projective
+IID sampling, Berggren walks, and Brent rho. The experiment isolates whether
+removing walk and normalization overhead makes the T35 collision detector
+more competitive, especially on unbalanced semiprimes.
