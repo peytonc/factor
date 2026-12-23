@@ -5,10 +5,13 @@ from fractions import Fraction
 from math import gcd
 from random import Random
 
+import pytest
+
 from benchmarks.t35_projective import (
     brent_pollard_rho, cross_resultant_mod, discriminant_mod,
-    affine_roots_from_pairs, batch_invert_units, factor_berggren_adaptive,
-    factor_berggren_walk, factor_from_batch, factor_iid_projective,
+    affine_roots_from_pairs, batch_invert_units, cross_resultant_mod_flint,
+    discriminant_mod_flint, factor_berggren_adaptive, factor_berggren_walk,
+    factor_from_batch, factor_iid_projective,
     multipoint_eval, poly_mul, product_tree, rem_monic, target_only_batch_size,
 )
 from benchmarks.t35_mixing_diagnostics import stationary_lag_return
@@ -167,3 +170,33 @@ def test_stationary_and_adaptive_berggren_searches() -> None:
         for seed in range(6)
     ]
     assert all(answer in (5, 7) for answer in answers)
+
+
+
+def test_flint_backend_matches_reference_over_composite_rings() -> None:
+    pytest.importorskip("flint")
+    cases = (
+        (35, [12, 27, 33]),
+        (77, [2, 5, 18, 41, 63]),
+        (143, [1, 7, 19, 88]),
+        (315, [3, 17, 44, 105, 211]),
+    )
+    rng = Random(20261223)
+    for n, roots in cases:
+        assert discriminant_mod_flint(roots, n) == discriminant_mod(roots, n)
+        assert factor_from_batch(roots, n, backend="flint") == factor_from_batch(
+            roots, n, backend="python"
+        )
+        left, right = roots[::2], roots[1::2]
+        assert cross_resultant_mod_flint(left, right, n) == cross_resultant_mod(
+            left, right, n
+        )
+
+    # Larger randomized split products exercise FLINT division by monic
+    # product-tree nodes over composite (not field) coefficient rings.
+    for n in (1009 * 1013, 10007 * 10009):
+        for count in (8, 17, 32, 47):
+            roots = [rng.randrange(n) for _ in range(count)]
+            assert discriminant_mod_flint(roots, n) == discriminant_mod(
+                roots, n
+            )
