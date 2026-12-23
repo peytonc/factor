@@ -49,12 +49,36 @@ def _install_reference_timers(counters: dict[str, int]) -> dict[str, Any]:
     state = {"inside_derivative_eval": False}
 
     def product_tree(roots, n):
+        # Reproduce the reference balanced tree while timing native polynomial
+        # products separately from Python-level tree construction.
         started = time.perf_counter_ns()
-        result = originals["_flint_product_tree"](roots, n)
-        counters["product_tree_build_ns"] += time.perf_counter_ns() - started
+        ctx = engine._flint_context(n)
+        level = [ctx([(-int(root)) % n, 1]) for root in roots]
+        levels = [level]
+        multiply_ns = 0
+        multiplications = 0
+        while len(level) > 1:
+            next_level = []
+            for i in range(0, len(level), 2):
+                if i + 1 == len(level):
+                    next_level.append(level[i])
+                else:
+                    multiply_started = time.perf_counter_ns()
+                    product = level[i] * level[i + 1]
+                    multiply_ns += time.perf_counter_ns() - multiply_started
+                    multiplications += 1
+                    next_level.append(product)
+            levels.append(next_level)
+            level = next_level
+        elapsed = time.perf_counter_ns() - started
+        counters["product_tree_build_ns"] += elapsed
+        counters["product_tree_multiplication_ns"] += multiply_ns
+        counters["product_tree_python_and_allocation_ns"] += max(
+            0, elapsed - multiply_ns
+        )
         counters["product_tree_builds"] += 1
-        counters["product_tree_polynomial_multiplications"] += max(0, len(roots) - 1)
-        return result
+        counters["product_tree_polynomial_multiplications"] += multiplications
+        return levels
 
     def multipoint_eval(poly, levels, n):
         started = time.perf_counter_ns()

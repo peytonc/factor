@@ -39,6 +39,8 @@ def _bump(stats: Optional[dict[str, int]], key: str, amount: int = 1) -> None:
 
 
 def _timed_gcd(a: int, b: int, stats: Optional[dict[str, int]]) -> int:
+    if stats is None:
+        return gcd(a, b)
     started = perf_counter_ns()
     result = gcd(a, b)
     _bump(stats, "persistent_gcd_calls")
@@ -47,6 +49,8 @@ def _timed_gcd(a: int, b: int, stats: Optional[dict[str, int]]) -> int:
 
 
 def _multiply(left, right, stats: Optional[dict[str, int]]):
+    if stats is None:
+        return left * right
     started = perf_counter_ns()
     result = left * right
     _bump(stats, "persistent_polynomial_multiplications")
@@ -129,7 +133,7 @@ def _build_tree(
 ) -> ProductNode:
     if not roots:
         raise ValueError("at least one root is required")
-    started = perf_counter_ns()
+    started = perf_counter_ns() if stats is not None else 0
 
     def build(lo: int, hi: int) -> ProductNode:
         if hi - lo == 1:
@@ -146,9 +150,10 @@ def _build_tree(
         return _make_node(build(lo, middle), build(middle, hi), stats)
 
     result = build(0, len(roots))
-    _bump(stats, "persistent_product_tree_builds")
-    _bump(stats, "persistent_product_tree_build_ns",
-          perf_counter_ns() - started)
+    if stats is not None:
+        _bump(stats, "persistent_product_tree_builds")
+        _bump(stats, "persistent_product_tree_build_ns",
+              perf_counter_ns() - started)
     return result
 
 
@@ -160,6 +165,8 @@ def _remainder(
         return dividend
     # Every divisor comes from a product of (T-root), hence is monic.
     # Division by a monic polynomial is exact over any commutative ring.
+    if stats is None:
+        return divmod(dividend, divisor)[1]
     started = perf_counter_ns()
     result = divmod(dividend, divisor)[1]
     _bump(stats, "persistent_remainder_calls")
@@ -172,7 +179,7 @@ def _multipoint_eval(
     stats: Optional[dict[str, int]],
 ) -> list[int]:
     """Evaluate at the leaves of a retained monic product tree."""
-    started = perf_counter_ns()
+    started = perf_counter_ns() if stats is not None else 0
     values: list[int] = []
 
     def descend(remainder, node: ProductNode) -> None:
@@ -185,16 +192,17 @@ def _multipoint_eval(
 
     initial = _remainder(polynomial, tree.poly, stats)
     descend(initial, tree)
-    _bump(stats, "persistent_multipoint_evaluations")
-    _bump(stats, "persistent_multipoint_points", tree.size)
-    _bump(stats, "persistent_multipoint_ns", perf_counter_ns() - started)
+    if stats is not None:
+        _bump(stats, "persistent_multipoint_evaluations")
+        _bump(stats, "persistent_multipoint_points", tree.size)
+        _bump(stats, "persistent_multipoint_ns", perf_counter_ns() - started)
     return values
 
 
 def _discriminant(
     tree: ProductNode, n: int, stats: Optional[dict[str, int]],
 ) -> tuple[int, list[int]]:
-    started = perf_counter_ns()
+    started = perf_counter_ns() if stats is not None else 0
     if tree.size < 2:
         return 1, []
     derivatives = _multipoint_eval(tree.poly.derivative(), tree, n, stats)
@@ -203,9 +211,10 @@ def _discriminant(
         value = value * item % n
     if (tree.size * (tree.size - 1) // 2) & 1:
         value = -value
-    _bump(stats, "persistent_discriminant_evaluations")
-    _bump(stats, "persistent_discriminant_ns",
-          perf_counter_ns() - started)
+    if stats is not None:
+        _bump(stats, "persistent_discriminant_evaluations")
+        _bump(stats, "persistent_discriminant_ns",
+              perf_counter_ns() - started)
     return value % n, derivatives
 
 
@@ -399,23 +408,29 @@ def factor_iid_affine_adaptive_persistent(
                 updated_discriminant = batch_discriminant
                 cross_values: list[int] = []
             else:
-                cross_started = perf_counter_ns()
+                cross_started = (
+                    perf_counter_ns() if stats is not None else 0
+                )
                 # Res(P_old, P_new) = product_{r in old} P_new(r).
                 # The old tree is retained from the previous checkpoint.
                 cross_values = _multipoint_eval(
                     batch_tree.poly, persistent_tree, n, stats
                 )
                 cross_resultant = _product(cross_values, n)
-                _bump(stats, "persistent_cross_resultants")
-                _bump(stats, "persistent_cross_resultant_ns",
-                      perf_counter_ns() - cross_started)
-                update_started = perf_counter_ns()
+                if stats is not None:
+                    _bump(stats, "persistent_cross_resultants")
+                    _bump(stats, "persistent_cross_resultant_ns",
+                          perf_counter_ns() - cross_started)
+                update_started = (
+                    perf_counter_ns() if stats is not None else 0
+                )
                 updated_discriminant = (
                     cumulative_discriminant * batch_discriminant
                     * cross_resultant * cross_resultant
                 ) % n
-                _bump(stats, "persistent_discriminant_update_ns",
-                      perf_counter_ns() - update_started)
+                if stats is not None:
+                    _bump(stats, "persistent_discriminant_update_ns",
+                          perf_counter_ns() - update_started)
 
             checkpoint_gcd = _timed_gcd(updated_discriminant, n, stats)
             if 1 < checkpoint_gcd < n:
@@ -467,13 +482,16 @@ def factor_iid_affine_adaptive_persistent(
             if persistent_tree is None:
                 persistent_tree = batch_tree
             else:
-                merge_started = perf_counter_ns()
+                merge_started = (
+                    perf_counter_ns() if stats is not None else 0
+                )
                 persistent_tree = _join(
                     persistent_tree, batch_tree, stats
                 )
-                _bump(stats, "persistent_tree_merges")
-                _bump(stats, "persistent_tree_merge_ns",
-                      perf_counter_ns() - merge_started)
+                if stats is not None:
+                    _bump(stats, "persistent_tree_merges")
+                    _bump(stats, "persistent_tree_merge_ns",
+                          perf_counter_ns() - merge_started)
             cumulative_discriminant = updated_discriminant
 
         if max_samples is not None and samples_taken >= max_samples:
