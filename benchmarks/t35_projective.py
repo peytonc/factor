@@ -224,6 +224,7 @@ def batch_invert_units(values: Sequence[int], n: int,
     for value in values:
         prefix.append(prefix[-1] * (value % n) % n)
         _bump(stats, "batch_inverse_multiplications")
+    _bump(stats, "batch_inverse_validation_gcd_calls")
     if gcd(prefix[-1], n) != 1:
         raise ValueError("all values must be units modulo n")
     inverse_product = pow(prefix[-1], -1, n)
@@ -339,6 +340,8 @@ def factor_berggren_adaptive(
     does not require the non-explicit constants in T36. Set max_samples for
     bounded experiments; None continues until success.
     """
+    if n < 9 or n % 2 == 0:
+        raise ValueError("expected an odd composite N >= 9")
     if initial_batch < 2:
         raise ValueError("initial_batch must be at least two")
     if max_samples is not None and max_samples < 1:
