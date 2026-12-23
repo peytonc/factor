@@ -9,8 +9,9 @@ import pytest
 
 from benchmarks.t35_projective import (
     brent_pollard_rho, cross_resultant_mod, discriminant_mod,
-    affine_roots_from_pairs, batch_invert_units, cross_resultant_mod_flint,
-    discriminant_mod_flint, factor_berggren_adaptive, factor_berggren_walk,
+    _flint_append_discriminant, affine_roots_from_pairs, batch_invert_units,
+    cross_resultant_mod_flint, discriminant_mod_flint, factor_berggren_adaptive,
+    factor_berggren_walk,
     factor_from_batch, factor_iid_projective,
     multipoint_eval, poly_mul, product_tree, rem_monic, target_only_batch_size,
 )
@@ -222,3 +223,38 @@ def test_t35_accepts_modularly_primitive_nonprimitive_integer_lifts() -> None:
     assert factor is None
     assert roots == [12, 33]
     assert factor_from_batch(roots, 35) == 7
+
+
+
+def test_incremental_flint_discriminant_matches_full_recomputation() -> None:
+    pytest.importorskip("flint")
+    cases = (
+        (35, [[12, 27], [33], [8, 19, 2]]),
+        (77, [[2, 5, 18], [41, 63], [9, 31, 70]]),
+        (143, [[1, 7], [19, 88, 42], [93, 101]]),
+        (1009 * 1013, [[1, 3, 5], [9, 11], [17, 21, 33, 35]]),
+    )
+    for n, chunks in cases:
+        polynomial = None
+        discriminant = 1
+        accumulated: list[int] = []
+        for chunk in chunks:
+            polynomial, discriminant = _flint_append_discriminant(
+                polynomial, discriminant, chunk, n
+            )
+            accumulated.extend(chunk)
+            expected, _ = discriminant_mod_flint(accumulated, n)
+            assert discriminant == expected
+
+
+def test_adaptive_flint_uses_incremental_updates() -> None:
+    pytest.importorskip("flint")
+    stats: dict[str, int] = {}
+    answer = factor_berggren_adaptive(
+        101 * 103, Random(20261223), initial_batch=4,
+        max_samples=1024, stationary_start=True, stats=stats,
+        backend="flint",
+    )
+    assert answer is None or answer in (101, 103)
+    assert stats.get("incremental_discriminant_batches", 0) > 0
+    assert stats.get("batch_reprocessed_observations", 0) == 0
