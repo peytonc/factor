@@ -60,15 +60,27 @@ moduli. Neither backend is currently claimed to beat Pollard rho.
 
 A batch GCD equal to N means that collisions occurred in both prime
 components; it does not mean that any one pair collided in both. The
-implementation removes duplicate residues modulo N and then recursively
-checks (i) discriminants within the two sub-batches and (ii) cross-resultants
-between them. A proper GCD from any subproblem is a factor. With distinct
-affine residues modulo N, a pair cannot collide modulo both distinct prime
-factors, so any existing selective pair can be isolated by subdivision.
+implementation removes duplicate residues modulo N, builds one balanced
+product tree, and computes the leaf derivative products. If an individual
+derivative GCD is proper, it is already a factor witness.
 
-If all remaining pairs collide in both components only because the samples
-were identical modulo N, removing duplicates correctly removes that
-non-informative evidence; another batch is needed.
+When those derivative GCDs are all 1 or N, the recovery path reuses the
+existing tree. For a leaf whose derivative has GCD N, the sibling nodes on
+its path to the root partition all other samples. Evaluating those sibling
+polynomials at the leaf either gives a proper factor immediately or identifies
+an ambiguous GCD-N subtree, which is descended in place until a single
+pairwise difference exposes a proper GCD. Cross-block recovery uses the same
+idea: it builds the right-hand product tree once, evaluates it at the left
+points, and descends that retained tree for an ambiguous point.
+
+This replaces recursive rebuilding of sub-batch product trees and repeated
+cross-resultants with one initial tree per recovery problem, one scan of the
+per-point products, and targeted descent through only ambiguous blocks.
+The normal discriminant computation is unchanged. With distinct affine
+residues modulo N, a pair cannot collide modulo both prime factors, so a
+GCD-N collision block must eventually contain a proper pairwise GCD. If all
+remaining pairs are identical modulo N, deduplication removes them and
+another batch is needed.
 
 ### What is counted
 
