@@ -192,6 +192,17 @@ def test_flint_backend_matches_reference_over_composite_rings() -> None:
             left, right, n
         )
 
+        # Check whether FLINT's direct resultant is also valid over this
+        # composite coefficient ring. This is needed for incremental batches.
+        from flint import fmpz_mod_poly_ctx
+
+        context = fmpz_mod_poly_ctx(n)
+        left_poly = context([(-root) % n for root in left] + [1])
+        right_poly = context([(-root) % n for root in right] + [1])
+        assert int(left_poly.resultant(right_poly)) % n == cross_resultant_mod(
+            left, right, n
+        )
+
     # Larger randomized split products exercise FLINT division by monic
     # product-tree nodes over composite (not field) coefficient rings.
     for n in (1009 * 1013, 10007 * 10009):
