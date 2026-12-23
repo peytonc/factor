@@ -267,6 +267,11 @@ def test_adaptive_flint_uses_incremental_updates() -> None:
     assert answer is None or answer in (101, 103)
     assert stats.get("incremental_discriminant_batches", 0) > 0
     assert stats.get("batch_reprocessed_observations", 0) == 0
+    assert (
+        stats.get("incremental_polynomial_merges", 0)
+        + stats.get("incremental_polynomial_merge_skips", 0)
+        == max(0, stats["incremental_discriminant_batches"] - 1)
+    )
     assert stats["walk_steps"] == stats["walk_observations"] - 1
 
 
@@ -334,6 +339,11 @@ def test_adaptive_iid_projective_uses_incremental_discriminants() -> None:
     assert 0 < stats["iid_samples"] <= 512
     assert stats["batch_checks"] > 0
     assert stats.get("incremental_discriminant_batches", 0) > 0
+    assert (
+        stats.get("incremental_polynomial_merges", 0)
+        + stats.get("incremental_polynomial_merge_skips", 0)
+        == max(0, stats["incremental_discriminant_batches"] - 1)
+    )
     assert stats["initialization_gcd_calls"] == stats["iid_samples"]
 
 
@@ -383,6 +393,11 @@ def test_adaptive_affine_iid_uses_incremental_discriminants() -> None:
     assert 0 < stats["iid_samples"] <= 256
     assert stats["batch_checks"] > 0
     assert stats.get("incremental_discriminant_batches", 0) > 0
+    assert (
+        stats.get("incremental_polynomial_merges", 0)
+        + stats.get("incremental_polynomial_merge_skips", 0)
+        == max(0, stats["incremental_discriminant_batches"] - 1)
+    )
 
 
 def test_tree_guided_gcd_n_isolation_reuses_product_trees() -> None:
