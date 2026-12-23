@@ -180,25 +180,194 @@ def factor_iid_projective(n: int, rng: Random,
     return factor_from_batch(roots, n)
 
 
-def factor_berggren_walk(n: int, rng: Random,
-                         multiplier: int = 2) -> Optional[int]:
-    count = target_only_batch_size(n, multiplier)
-    p, q = 1 % n, 3 % n
-    roots: list[int] = []
-    for _ in range(count):
-        g = gcd(q, n)
+def _bump(stats: Optional[dict[str, int]], key: str, amount: int = 1) -> None:
+    if stats is not None:
+        stats[key] = stats.get(key, 0) + amount
+
+
+def _factor_from_product(values: Sequence[int], n: int,
+                         stats: Optional[dict[str, int]] = None) -> Optional[int]:
+    """Find a proper factor among nonzero residues using batched product GCDs.
+
+    For a semiprime N, a product GCD of N can arise from different values
+    carrying the two different prime factors. Recursively subdividing the
+    values isolates a proper GCD. A nonzero residue cannot itself have GCD N.
+    """
+    if not values:
+        return None
+    product = 1
+    for value in values:
+        product = product * (value % n) % n
+        _bump(stats, "denominator_product_multiplications")
+    g = gcd(product, n)
+    _bump(stats, "denominator_product_gcd_calls")
+    if 1 < g < n:
+        return g
+    if g == 1:
+        return None
+    if len(values) == 1:
+        raise ArithmeticError("a nonzero denominator unexpectedly has GCD N")
+    midpoint = len(values) // 2
+    return (_factor_from_product(values[:midpoint], n, stats)
+            or _factor_from_product(values[midpoint:], n, stats))
+
+
+def batch_invert_units(values: Sequence[int], n: int,
+                       stats: Optional[dict[str, int]] = None) -> list[int]:
+    """Invert a list of units modulo n using one modular inverse.
+
+    The caller must first establish that every value is coprime to n.
+    """
+    if not values:
+        return []
+    prefix = [1]
+    for value in values:
+        prefix.append(prefix[-1] * (value % n) % n)
+        _bump(stats, "batch_inverse_multiplications")
+    if gcd(prefix[-1], n) != 1:
+        raise ValueError("all values must be units modulo n")
+    inverse_product = pow(prefix[-1], -1, n)
+    _bump(stats, "modular_inversions")
+    inverses = [0] * len(values)
+    for i in range(len(values) - 1, -1, -1):
+        inverses[i] = inverse_product * prefix[i] % n
+        inverse_product = inverse_product * values[i] % n
+        _bump(stats, "batch_inverse_multiplications", 2)
+    return inverses
+
+
+def affine_roots_from_pairs(
+    pairs: Sequence[tuple[int, int]], n: int,
+    stats: Optional[dict[str, int]] = None,
+) -> tuple[Optional[list[int]], Optional[int]]:
+    """Convert homogeneous projective states to affine roots.
+
+    A denominator equal to zero modulo N is the common point at infinity and
+    can be omitted. Any other nonunit denominator exposes a proper factor.
+    Once all denominators are units, batch inversion needs only one inverse.
+    """
+    numerators: list[int] = []
+    denominators: list[int] = []
+    for a, b in pairs:
+        a, b = a % n, b % n
+        if a == 0 and b == 0:
+            raise ValueError("zero vector is not a projective state")
+        if b == 0:
+            _bump(stats, "infinity_samples")
+            continue
+        numerators.append(a)
+        denominators.append(b)
+    _bump(stats, "projective_samples", len(pairs))
+    _bump(stats, "affine_samples", len(denominators))
+
+    factor = _factor_from_product(denominators, n, stats)
+    if factor is not None:
+        return None, factor
+    inverses = batch_invert_units(denominators, n, stats)
+    roots = [(a * inverse) % n
+             for a, inverse in zip(numerators, inverses)]
+    return roots, None
+
+
+def _initial_pair(n: int, rng: Random, stationary_start: bool,
+                  stats: Optional[dict[str, int]] = None
+                  ) -> tuple[Optional[tuple[int, int]], Optional[int]]:
+    if not stationary_start:
+        return (1 % n, 3 % n), None
+    while True:
+        a, b = rng.randrange(n), rng.randrange(n)
+        g = gcd(gcd(a, b), n)
+        _bump(stats, "initialization_gcd_calls")
         if 1 < g < n:
-            return g
-        if g == 1:
-            roots.append(p * pow(q, -1, n) % n)
-        choice = rng.randrange(3)
-        if choice == 0:
-            p, q = p, (2 * p + q) % n
-        elif choice == 1:
-            p, q = q, (p + 2 * q) % n
-        else:
-            p, q = q, (2 * q - p) % n
+            return None, g
+        if g == n:
+            _bump(stats, "zero_vector_rejections")
+            continue
+        # Conditional on gcd(a,b,N)=1, CRT makes the two projective
+        # coordinates independent and exactly uniform. This is a stationary
+        # start for the coupled projective walk.
+        return (a, b), None
+
+
+def _step_pair(p: int, q: int, n: int, choice: int) -> tuple[int, int]:
+    if choice == 0:
+        return p, (2 * p + q) % n
+    if choice == 1:
+        return q, (p + 2 * q) % n
+    return q, (2 * q - p) % n
+
+
+def factor_berggren_walk(
+    n: int, rng: Random, multiplier: int = 2,
+    stationary_start: bool = False,
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
+    """Factor with a fixed-size Berggren walk and batched affine conversion.
+
+    The search receives N and its RNG only. The optional stationary start
+    samples from the exact uniform primitive-pair distribution modulo N; the
+    default retains the historical root start. Statistics are optional and
+    count initialization, walk, and denominator-conversion work.
+    """
+    count = target_only_batch_size(n, multiplier)
+    pair, factor = _initial_pair(n, rng, stationary_start, stats)
+    if factor is not None:
+        return factor
+    assert pair is not None
+    p, q = pair
+    states: list[tuple[int, int]] = []
+    for _ in range(count):
+        states.append((p, q))
+        p, q = _step_pair(p, q, n, rng.randrange(3))
+        _bump(stats, "walk_steps")
+    roots, factor = affine_roots_from_pairs(states, n, stats)
+    if factor is not None:
+        return factor
+    assert roots is not None
     return factor_from_batch(roots, n)
+
+
+def factor_berggren_adaptive(
+    n: int, rng: Random, initial_batch: int = 16,
+    max_samples: Optional[int] = None,
+    stationary_start: bool = False,
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
+    """Use geometrically growing, N-only batches until a factor is found.
+
+    This avoids choosing a single N^(1/4) budget for unbalanced inputs and
+    does not require the non-explicit constants in T36. Set max_samples for
+    bounded experiments; None continues until success.
+    """
+    if initial_batch < 2:
+        raise ValueError("initial_batch must be at least two")
+    if max_samples is not None and max_samples < 1:
+        raise ValueError("max_samples must be positive")
+    pair, factor = _initial_pair(n, rng, stationary_start, stats)
+    if factor is not None:
+        return factor
+    assert pair is not None
+    p, q = pair
+    states: list[tuple[int, int]] = []
+    target = initial_batch
+    while max_samples is None or len(states) < max_samples:
+        next_target = target if max_samples is None else min(target, max_samples)
+        while len(states) < next_target:
+            states.append((p, q))
+            p, q = _step_pair(p, q, n, rng.randrange(3))
+            _bump(stats, "walk_steps")
+        roots, factor = affine_roots_from_pairs(states, n, stats)
+        _bump(stats, "batch_checks")
+        if factor is not None:
+            return factor
+        assert roots is not None
+        factor = factor_from_batch(roots, n)
+        if factor is not None:
+            return factor
+        if max_samples is not None and len(states) >= max_samples:
+            return None
+        target *= 2
+    return None
 
 
 def brent_pollard_rho(n: int, rng: Random,
