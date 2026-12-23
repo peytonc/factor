@@ -200,3 +200,15 @@ def test_flint_backend_matches_reference_over_composite_rings() -> None:
             assert discriminant_mod_flint(roots, n) == discriminant_mod(
                 roots, n
             )
+
+
+
+def test_t35_accepts_modularly_primitive_nonprimitive_integer_lifts() -> None:
+    # The stationary sampler works with residue-pair representatives, which
+    # need only be primitive modulo N. Here gcd(2,6)=2, but gcd(2,6,35)=1.
+    pairs = [(2, 6), (1, 17)]
+    assert gcd(gcd(pairs[0][0], pairs[0][1]), 35) == 1
+    roots, factor = affine_roots_from_pairs(pairs, 35)
+    assert factor is None
+    assert roots == [12, 33]
+    assert factor_from_batch(roots, 35) == 7
