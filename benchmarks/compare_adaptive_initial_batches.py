@@ -100,7 +100,7 @@ def main() -> None:
 
     if args.worker:
         result = run_worker(
-            args.algorithm, args.n, args.worker_seed,
+            args.algorithm, args.n, args.seed,
             args.initial_batch, args.max_samples,
         )
         print(json.dumps(result, sort_keys=True))
