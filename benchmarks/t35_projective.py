@@ -307,10 +307,11 @@ def target_only_batch_size(n: int, multiplier: int = 2) -> int:
 
 
 def factor_iid_projective(n: int, rng: Random,
-                          multiplier: int = 2) -> Optional[int]:
+                          multiplier: int = 2,
+                          backend: str = "python") -> Optional[int]:
     count = target_only_batch_size(n, multiplier)
     roots = [rng.randrange(n) for _ in range(count)]
-    return factor_from_batch(roots, n)
+    return factor_from_batch(roots, n, backend=backend)
 
 
 def _bump(stats: Optional[dict[str, int]], key: str, amount: int = 1) -> None:
@@ -443,6 +444,7 @@ def factor_berggren_walk(
     n: int, rng: Random, multiplier: int = 2,
     stationary_start: bool = False,
     stats: Optional[dict[str, int]] = None,
+    backend: str = "python",
 ) -> Optional[int]:
     """Factor with a fixed-size Berggren walk and batched affine conversion.
 
@@ -467,7 +469,7 @@ def factor_berggren_walk(
     if factor is not None:
         return factor
     assert roots is not None
-    return factor_from_batch(roots, n)
+    return factor_from_batch(roots, n, backend=backend)
 
 
 def factor_berggren_adaptive(
@@ -475,6 +477,7 @@ def factor_berggren_adaptive(
     max_samples: Optional[int] = None,
     stationary_start: bool = False,
     stats: Optional[dict[str, int]] = None,
+    backend: str = "python",
 ) -> Optional[int]:
     """Use geometrically growing, N-only batches until a factor is found.
 
@@ -506,7 +509,7 @@ def factor_berggren_adaptive(
         if factor is not None:
             return factor
         assert roots is not None
-        factor = factor_from_batch(roots, n)
+        factor = factor_from_batch(roots, n, backend=backend)
         if factor is not None:
             return factor
         if max_samples is not None and len(states) >= max_samples:
