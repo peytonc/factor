@@ -1,8 +1,9 @@
-"""Exact T35 projective-collision algorithms (standard library only).
+"""Exact T35 projective-collision algorithms.
 
-All search routines receive N and an RNG only. The outer benchmark harness
-may retain known factors to verify outputs, but never passes them to a search.
-Polynomial coefficients are ascending and arithmetic is in Z/NZ.
+The Python reference backend uses only the standard library. An optional
+python-flint backend accelerates batch polynomial discriminants/resultants
+over Z/NZ. All search routines receive N and an RNG only; the outer benchmark
+harness may retain known factors to verify outputs, but never passes them in.
 """
 from __future__ import annotations
 
