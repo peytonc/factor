@@ -13,8 +13,8 @@ bound for the original Berggren walk.
   monic remainder trees; it does not call field-only discriminant routines.
 - run_t35_benchmarks.py compares IID samples from the full projective product
   space, IID samples restricted to the affine chart, root/stationary Berggren
-  walks with fixed/adaptive sample schedules, and an instrumented Brent rho
-  baseline.
+  walks with fixed/adaptive sample schedules, adaptive IID projective sampling,
+  and an instrumented Brent rho baseline.
   Semiprimes are generated reproducibly; each search routine receives only
   N and its own pseudorandom generator. The known factors are retained only
   by the outer harness for checking whether the returned value is a factor.
@@ -50,11 +50,11 @@ split polynomial P(T)=product(T-x_i). The product/remainder tree is valid
 over composite residue rings because every divisor used in reduction is
 monic; no inverse of an arbitrary coefficient is required.
 
-The polynomial multiplication in this reference implementation is schoolbook
-multiplication. The tree organizes the batch computation and provides a clear
-exact-arithmetic baseline, but this version is not an FFT/NTT implementation
-and does not claim subquadratic coefficient arithmetic or a speed advantage
-over Pollard rho.
+The standard-library reference backend uses schoolbook polynomial
+multiplication. The optional FLINT backend accelerates polynomial products and
+monic remainder operations over the composite ring Z/NZ. Direct FLINT
+discriminant and resultant routines are not used because they reject composite
+moduli. Neither backend is currently claimed to beat Pollard rho.
 
 ### When a batch GCD is N
 
@@ -142,10 +142,14 @@ checks are batched, and all unit denominators are inverted with one modular
 inverse rather than one inverse per sample. The common point at infinity is
 handled separately; a nonunit numerator there directly exposes a factor.
 
-The runner compares IID full-projective and IID affine sampling, root-start
-and stationary-start Berggren walks, fixed and adaptive batch schedules, and
-Brent rho. The full-projective sampler draws N-primitive residue pairs, which
-project by CRT to independent uniform projective points (including infinity).
+The runner compares IID full-projective and IID affine sampling, adaptive IID
+full-projective sampling, root-start and stationary-start Berggren walks,
+fixed and adaptive batch schedules, and Brent rho. The full-projective
+sampler draws N-primitive residue pairs, which project by CRT to independent
+uniform projective points (including infinity). Adaptive IID and adaptive
+Berggren use the same geometric checkpoint schedule and the same incremental
+discriminant backend, so their collision-search efficiency can be compared
+directly.
 The affine-only sampler remains as a separate control. The runner records
 the selected backend, unique observations, observations converted to affine
 coordinates, actual fallback reprocessing, walk steps, denominator-product
