@@ -8,8 +8,9 @@ title: Projective Determinant GCD and Binary Discriminant Factor Extraction
 
 **(a) Pairwise projective collision test.**
 
-Since \(\gcd(a_i,b_i)=1\), the vector \((a_i,b_i)\) is nonzero modulo every
-prime \(\ell\). Two nonzero vectors in the two-dimensional vector space
+Since \(\gcd(a_i,b_i,N)=1\), no prime \(\ell\mid N\) divides both
+coordinates. Thus \((a_i,b_i)\) is nonzero modulo each prime factor of
+\(N\). Two nonzero vectors in the two-dimensional vector space
 \(\mathbb F_\ell^2\) determine the same point of the projective line exactly
 when they are linearly dependent. In dimension two, linear dependence is
 equivalent to the vanishing of their determinant:
