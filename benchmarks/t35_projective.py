@@ -361,7 +361,9 @@ def _flint_find_factor_for_leaf(
     in-place through the existing tree.
     """
     node_index = leaf_index
-    for level in range(1, len(levels)):
+    # At iteration level, node_index names a node in levels[level]; its
+    # sibling is in that same level, not in its parent level.
+    for level in range(len(levels) - 1):
         sibling_index = node_index ^ 1
         siblings = levels[level]
         if sibling_index < len(siblings):
