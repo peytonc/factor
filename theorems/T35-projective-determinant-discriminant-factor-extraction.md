@@ -13,12 +13,15 @@ variables: [N, rho, sigma, m, a_i, b_i, D_ij, F, Delta, ell, P, t_i]
 ## Definitions
 
 Let \(N=\rho\sigma\), where \(\rho\ne\sigma\) are odd primes. Let
-\(u_i=(a_i,b_i)\in\mathbb Z^2\), for \(1\le i\le m\), be primitive integer
-pairs:
+\(u_i=(a_i,b_i)\in\mathbb Z^2\), for \(1\le i\le m\), be
+\(N\)-primitive pairs:
 
 \[
-\gcd(a_i,b_i)=1.
+\gcd(a_i,b_i,N)=1.
 \]
+
+This is the exact condition needed here: each pair must remain nonzero
+modulo both prime factors. Integer-primitive pairs are a special case.
 
 Assume the pairs represent distinct rational projective points, so that
 
