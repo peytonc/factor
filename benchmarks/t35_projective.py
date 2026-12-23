@@ -388,12 +388,42 @@ def target_only_batch_size(n: int, multiplier: int = 2) -> int:
     return max(2, multiplier * ceil_fourth_root(n))
 
 
-def factor_iid_projective(n: int, rng: Random,
-                          multiplier: int = 2,
-                          backend: str = "python") -> Optional[int]:
+def factor_iid_affine(n: int, rng: Random,
+                      multiplier: int = 2,
+                      backend: str = "python") -> Optional[int]:
+    """Independent uniform sampling restricted to the affine chart."""
     count = target_only_batch_size(n, multiplier)
     roots = [rng.randrange(n) for _ in range(count)]
     return factor_from_batch(roots, n, backend=backend)
+
+
+def factor_iid_projective(
+    n: int, rng: Random, multiplier: int = 2,
+    backend: str = "python",
+    stats: Optional[dict[str, int]] = None,
+) -> Optional[int]:
+    """Sample independent uniform projective states on both prime components.
+
+    Each sample is a uniform residue pair conditioned to be N-primitive.
+    CRT makes its projective reductions independent and uniform on
+    P^1(F_p) and P^1(F_q), including the infinity points. Nonunit affine
+    denominators are checked by GCD and can themselves reveal a factor.
+    """
+    count = target_only_batch_size(n, multiplier)
+    pairs: list[tuple[int, int]] = []
+    for _ in range(count):
+        pair, factor = _initial_pair(n, rng, True, stats)
+        if factor is not None:
+            return factor
+        assert pair is not None
+        pairs.append(pair)
+        _bump(stats, "iid_samples")
+
+    roots, factor = affine_roots_from_pairs(pairs, n, stats)
+    if factor is not None:
+        return factor
+    assert roots is not None
+    return factor_from_batch(roots, n, backend=backend, stats=stats)
 
 
 def _bump(stats: Optional[dict[str, int]], key: str, amount: int = 1) -> None:
