@@ -6,10 +6,11 @@ bound for the original Berggren walk.
 
 ## Components
 
-- t35_projective.py implements exact polynomial multiplication and monic
-  remainders in Z/NZ, balanced product and remainder trees, a split
-  polynomial discriminant, cross-resultants, and recursive recovery when a
-  batch GCD equals N.
+- t35_projective.py retains a standard-library reference implementation of
+  polynomial multiplication, monic remainders, product/remainder trees, split
+  discriminants, cross-resultants, and recursive recovery when a batch GCD
+  equals N. The optional FLINT backend uses optimized polynomial products and
+  monic remainder trees; it does not call field-only discriminant routines.
 - run_t35_benchmarks.py compares independent affine projective samples,
   a random Berggren walk, and an instrumented Brent Pollard rho baseline.
   Semiprimes are generated reproducibly; each search routine receives only
