@@ -11,8 +11,10 @@ bound for the original Berggren walk.
   discriminants, cross-resultants, and recursive recovery when a batch GCD
   equals N. The optional FLINT backend uses optimized polynomial products and
   monic remainder trees; it does not call field-only discriminant routines.
-- run_t35_benchmarks.py compares independent affine projective samples,
-  a random Berggren walk, and an instrumented Brent Pollard rho baseline.
+- run_t35_benchmarks.py compares IID samples from the full projective product
+  space, IID samples restricted to the affine chart, root/stationary Berggren
+  walks with fixed/adaptive sample schedules, and an instrumented Brent rho
+  baseline.
   Semiprimes are generated reproducibly; each search routine receives only
   N and its own pseudorandom generator. The known factors are retained only
   by the outer harness for checking whether the returned value is a factor.
@@ -140,8 +142,11 @@ checks are batched, and all unit denominators are inverted with one modular
 inverse rather than one inverse per sample. The common point at infinity is
 handled separately; a nonunit numerator there directly exposes a factor.
 
-The runner compares IID projective sampling, root-start and stationary-start
-Berggren walks, fixed and adaptive batch schedules, and Brent rho. It records
+The runner compares IID full-projective and IID affine sampling, root-start
+and stationary-start Berggren walks, fixed and adaptive batch schedules, and
+Brent rho. The full-projective sampler draws N-primitive residue pairs, which
+project by CRT to independent uniform projective points (including infinity).
+The affine-only sampler remains as a separate control. The runner records
 the selected backend, unique observations, observations converted to affine
 coordinates, actual fallback reprocessing, walk steps, denominator-product
 GCDs, inversions, incremental discriminant batches, wall time, and
