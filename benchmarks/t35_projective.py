@@ -412,12 +412,12 @@ def factor_iid_projective(
     count = target_only_batch_size(n, multiplier)
     pairs: list[tuple[int, int]] = []
     for _ in range(count):
+        _bump(stats, "iid_samples")
         pair, factor = _initial_pair(n, rng, True, stats)
         if factor is not None:
             return factor
         assert pair is not None
         pairs.append(pair)
-        _bump(stats, "iid_samples")
 
     roots, factor = affine_roots_from_pairs(pairs, n, stats)
     if factor is not None:
