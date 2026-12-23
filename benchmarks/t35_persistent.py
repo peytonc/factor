@@ -17,7 +17,10 @@ from random import Random
 from time import perf_counter_ns
 from typing import Optional, Sequence
 
-import t35_projective as reference
+try:
+    from . import t35_projective as reference
+except ImportError:  # direct execution from the benchmarks directory
+    import t35_projective as reference
 
 
 @dataclass
