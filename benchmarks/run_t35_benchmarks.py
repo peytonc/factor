@@ -150,7 +150,7 @@ def main() -> None:
     parser.add_argument("--scenarios", default="12x12,16x16,12x20")
     parser.add_argument("--trials", type=int, default=3)
     parser.add_argument("--seed", type=int, default=20261222)
-    parser.add_argument("--backends", default="python,flint",
+    parser.add_argument("--backends", default="python",
                         help="comma-separated polynomial backends: python,flint")
     parser.add_argument("--adaptive-sample-multiplier", type=int, default=8,
                         help="maximum adaptive observations as a multiple of N^(1/4)")
