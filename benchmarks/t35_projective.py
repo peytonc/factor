@@ -175,68 +175,30 @@ def _flint_product_tree(roots: Sequence[int], n: int):
     return levels
 
 
-def _flint_multipoint_eval(poly, levels, n: int) -> list[int]:
-    """Evaluate a polynomial at product-tree roots using monic remainders."""
-    values = [0] * len(levels[0])
-
-    def remainder(dividend, divisor):
-        if dividend.degree() < divisor.degree():
-            return dividend
-        # Every divisor is monic. Thus division requires no inversion of a
-        # nonunit coefficient in Z/nZ.
-        return divmod(dividend, divisor)[1]
-
-    def descend(rem, level: int, index: int) -> None:
-        if level == 0:
-            values[index] = int(rem.constant_coefficient()) % n
-            return
-        children = levels[level - 1]
-        left = 2 * index
-        descend(remainder(rem, children[left]), level - 1, left)
-        right = left + 1
-        if right < len(children):
-            descend(remainder(rem, children[right]), level - 1, right)
-
-    root_poly = levels[-1][0]
-    descend(remainder(poly, root_poly), len(levels) - 1, 0)
-    return values
-
-
 def discriminant_mod_flint(roots: Sequence[int], n: int) -> tuple[int, list[int]]:
-    """Compute the split-polynomial discriminant with FLINT over Z/nZ.
+    """Compute a monic split-polynomial discriminant with FLINT over Z/nZ.
 
-    This mirrors discriminant_mod exactly, including duplicate removal and
-    the sign convention, but uses FLINT for polynomial products/remainders.
+    The product polynomial is monic, so its leading coefficient is a unit.
+    FLINT's native discriminant routine avoids Python-level coefficient loops.
     """
     xs = sorted({int(x) % n for x in roots})
     if len(xs) < 2:
         return 1, xs
     levels = _flint_product_tree(xs, n)
-    polynomial = levels[-1][0]
-    derivative = polynomial.derivative()
-    values = _flint_multipoint_eval(derivative, levels, n)
-    product = 1
-    for value in values:
-        product = product * value % n
-    if (len(xs) * (len(xs) - 1) // 2) & 1:
-        product = -product
-    return product % n, xs
+    value = levels[-1][0].discriminant()
+    return int(value) % n, xs
 
 
 def cross_resultant_mod_flint(
     left: Sequence[int], right: Sequence[int], n: int
 ) -> int:
-    """Compute the cross-difference product using FLINT product trees."""
+    """Compute the cross-difference product using FLINT's native resultant."""
     if not left or not right:
         return 1
-    right_tree = _flint_product_tree(right, n)
-    right_polynomial = right_tree[-1][0]
-    left_tree = _flint_product_tree(left, n)
-    values = _flint_multipoint_eval(right_polynomial, left_tree, n)
-    result = 1
-    for value in values:
-        result = result * value % n
-    return result
+    left_polynomial = _flint_product_tree(left, n)[-1][0]
+    right_polynomial = _flint_product_tree(right, n)[-1][0]
+    # Res(F_left,F_right) = product_{x in left, y in right}(x-y).
+    return int(left_polynomial.resultant(right_polynomial)) % n
 
 
 def _resolve_cross_flint(left: list[int], right: list[int],
