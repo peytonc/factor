@@ -19,6 +19,13 @@ values is the discriminant modulo N. Polynomial reduction is by monic
 divisors, so the implementation does not invert arbitrary coefficients in
 the composite ring Z/NZ.
 
+Adaptive FLINT updates use Disc(PQ)=Disc(P)Disc(Q)Res(P,Q)^2. The batch
+product and cross-resultant are prepared first, then the updated discriminant
+GCD is checked before multiplying the cumulative polynomial by the batch
+polynomial. When the checkpoint finds a factor, that final polynomial merge
+is skipped. The benchmark counters distinguish completed merges from merges
+avoided at successful checkpoints.
+
 The standard-library backend is an exact reference implementation with
 schoolbook coefficient multiplication. The optional FLINT backend uses
 optimized polynomial multiplication and monic remainder operations over
