@@ -12,7 +12,8 @@ from benchmarks.t35_projective import (
     _flint_append_discriminant, affine_roots_from_pairs, batch_invert_units,
     cross_resultant_mod_flint, discriminant_mod_flint, factor_berggren_adaptive,
     factor_berggren_walk,
-    factor_from_batch, factor_iid_projective, factor_iid_projective_adaptive,
+    factor_from_batch, factor_iid_affine_adaptive, factor_iid_projective,
+    factor_iid_projective_adaptive,
     multipoint_eval, poly_mul, product_tree, rem_monic, target_only_batch_size,
 )
 from benchmarks.t35_mixing_diagnostics import stationary_lag_return
@@ -354,3 +355,16 @@ def test_incremental_update_scans_per_root_factor_witnesses() -> None:
         None, 1, [root_mod_3, root_mod_13, root_mod_17], n
     )
     assert factor in (5, 7)
+
+
+def test_adaptive_affine_iid_uses_incremental_discriminants() -> None:
+    pytest.importorskip("flint")
+    stats: dict[str, int] = {}
+    answer = factor_iid_affine_adaptive(
+        1009 * 1013, Random(20261225), initial_batch=4,
+        max_samples=256, backend="flint", stats=stats,
+    )
+    assert answer is None or answer in (1009, 1013)
+    assert 0 < stats["iid_samples"] <= 256
+    assert stats["batch_checks"] > 0
+    assert stats.get("incremental_discriminant_batches", 0) > 0
