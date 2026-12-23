@@ -50,8 +50,8 @@ def test_probable_prime_generator_preserves_exact_requested_bit_length() -> None
 
 def test_memory_limited_worker_count_respects_memory_reserve() -> None:
     gib = 1024 ** 3
-    assert memory_limited_worker_count(24, 22 * gib, 3.0, 6.0) == 5
-    assert memory_limited_worker_count(24, 5 * gib, 3.0, 6.0) == 1
+    assert memory_limited_worker_count(24, 22 * gib, 4.0, 12.0) == 2
+    assert memory_limited_worker_count(24, 5 * gib, 4.0, 12.0) == 1
     assert memory_limited_worker_count(4, None, 3.0, 6.0) == 4
 
 

@@ -27,9 +27,9 @@ bound for the original Berggren walk.
 - run_t35_parameter_grid.py explores Cartesian products of sampler, startup
   batch, checkpoint growth, sample budget, and arithmetic backend. It uses a
   spawned process pool, but automatically limits concurrency using available
-  RAM as well as CPU affinity. The default planning reservation is 3 GiB per
-  worker plus 6 GiB for the OS. Each test is also capped at 8 million
-  observations by default, and workers are recycled after four tests to
+  RAM as well as CPU affinity. The conservative default planning reservation
+  is 4 GiB per worker plus 12 GiB for the OS. Each test is capped at 1 million
+  observations by default, and workers are recycled after two tests to
   release retained native allocations. The parent alone writes CSVs. Its
   randomized factor-size mode uses shuffled balanced cycles so every ordered
   size pair in the selected range appears once per cycle.
@@ -53,17 +53,20 @@ For the optional FLINT backend, install it and compare both implementations:
     # Resume a stopped grid run without repeating completed configurations or rho baselines:
     python benchmarks/run_t35_parameter_grid.py --trials 5 --max-runtime-hours 12 --resume
 
-    # Randomized factor sizes with RAM-aware concurrency and a per-test sample ceiling.
-    # --workers 24 is a request; the runner lowers it when memory is the limiting resource.
-    python benchmarks/run_t35_parameter_grid.py --random-factor-bits 32:48 --workers 24 --shuffle-configs \
-      --csv benchmarks/t35_random_v2_results.csv \
-      --baseline-csv benchmarks/t35_random_v2_rho_baselines.csv \
-      --summary-csv benchmarks/t35_random_v2_summary.csv
+    # Conservative randomized run. --workers 24 is a request, not a promise.
+    python benchmarks/run_t35_parameter_grid.py --random-factor-bits 32:48 --workers 24 \
+      --worker-memory-gib 4 --memory-reserve-gib 12 \
+      --memory-sample-cap 1000000 --worker-max-tasks 2 --shuffle-configs \
+      --csv benchmarks/t35_random_v3_results.csv \
+      --baseline-csv benchmarks/t35_random_v3_rho_baselines.csv \
+      --summary-csv benchmarks/t35_random_v3_summary.csv
     # Resume with the exact same arguments plus --resume:
-    python benchmarks/run_t35_parameter_grid.py --random-factor-bits 32:48 --workers 24 --shuffle-configs \
-      --csv benchmarks/t35_random_v2_results.csv \
-      --baseline-csv benchmarks/t35_random_v2_rho_baselines.csv \
-      --summary-csv benchmarks/t35_random_v2_summary.csv --resume
+    python benchmarks/run_t35_parameter_grid.py --random-factor-bits 32:48 --workers 24 \
+      --worker-memory-gib 4 --memory-reserve-gib 12 \
+      --memory-sample-cap 1000000 --worker-max-tasks 2 --shuffle-configs \
+      --csv benchmarks/t35_random_v3_results.csv \
+      --baseline-csv benchmarks/t35_random_v3_rho_baselines.csv \
+      --summary-csv benchmarks/t35_random_v3_summary.csv --resume
     # Example expanded grid:
     python benchmarks/run_t35_parameter_grid.py --scenarios 16x16,16x48,24x24,24x40 --initial-batches 16,32,64,128,256 --growth-factors 1.25,1.5,2,3 --max-sample-multipliers 4,8,16 --samplers iid_projective,iid_affine,berggren_root,berggren_stationary --trials 10 --max-runtime-hours 24
     python benchmarks/t35_mixing_diagnostics.py --primes 5,11,31,101 --max-lag 8 --max-steps 12 --csv benchmarks/t35_lag_diagnostics.csv
@@ -124,9 +127,9 @@ sample counts, and path/work counters per scenario and configuration.
 The runner writes and flushes each row so interrupted long runs retain
 their results. `--workers` requests independent worker processes; the
 effective count is limited by both CPU affinity and estimated available RAM.
-By default, the runner reserves 3 GiB per worker and 6 GiB for the OS. These
+By default, the runner reserves 4 GiB per worker and 12 GiB for the OS. These
 are conservative planning estimates rather than operating-system hard memory
-limits. The default `--memory-sample-cap 8000000` also caps each individual
+limits. The default `--memory-sample-cap 1000000` also caps each individual
 T35 attempt after calculating its normal N-scaled budget. The CSV records the
 uncapped budget, effective sample cap, whether the budget was clipped,
 available memory, worker count, and worker PIDs. Use a new output filename
@@ -143,7 +146,7 @@ both factor bit lengths, smaller/larger factor sizes, the bit-size gap,
 configured number of random bases, so the generated factors are reproducible
 probable primes rather than formal primality certificates.
 
-On Python 3.11 and newer, workers are restarted after four tests by default
+On Python 3.11 and newer, workers are restarted after two tests by default
 (`--worker-max-tasks`) to release memory retained by Python and native
 allocators. Press Ctrl+C to stop: queued work is cancelled, already-running
 jobs are collected where possible, and the summary is regenerated from the

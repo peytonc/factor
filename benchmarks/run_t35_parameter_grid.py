@@ -552,19 +552,19 @@ def main() -> int:
         help="requested worker processes; automatically limited by available RAM",
     )
     parser.add_argument(
-        "--worker-memory-gib", type=float, default=3.0,
-        help="RAM reservation per worker for concurrency planning (default: 3 GiB)",
+        "--worker-memory-gib", type=float, default=4.0,
+        help="RAM reservation per worker for concurrency planning (default: 4 GiB)",
     )
     parser.add_argument(
-        "--memory-reserve-gib", type=float, default=6.0,
-        help="RAM reserved for the OS and other applications (default: 6 GiB)",
+        "--memory-reserve-gib", type=float, default=12.0,
+        help="RAM reserved for the OS and other applications (default: 12 GiB)",
     )
     parser.add_argument(
-        "--memory-sample-cap", type=int, default=8_000_000,
-        help="hard per-test observation ceiling after the N-scaled budget (default: 8000000)",
+        "--memory-sample-cap", type=int, default=1_000_000,
+        help="hard per-test observation ceiling after the N-scaled budget (default: 1000000)",
     )
     parser.add_argument(
-        "--worker-max-tasks", type=int, default=4,
+        "--worker-max-tasks", type=int, default=2,
         help="recycle each worker after this many tests to release retained native memory",
     )
     parser.add_argument("--csv", type=Path,
