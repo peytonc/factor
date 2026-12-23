@@ -1,0 +1,40 @@
+name: Medium factoring benchmarks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "benchmarks/**"
+      - "pyproject.toml"
+      - ".github/workflows/factor-benchmarks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install optional fast polynomial backend
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[fast]"
+      - name: Run medium-size target-only comparisons
+        run: >-
+          python benchmarks/run_t35_benchmarks.py
+          --scenarios 20x20,20x28,24x24,24x32
+          --trials 2
+          --seed 20261223
+          --backends flint
+          --csv /tmp/t35-medium-benchmarks.csv
+      - name: Preserve raw benchmark data
+        uses: actions/upload-artifact@v4
+        with:
+          name: t35-medium-benchmark-results
+          path: /tmp/t35-medium-benchmarks.csv
+          if-no-files-found: error
