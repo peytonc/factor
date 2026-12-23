@@ -12,7 +12,7 @@ from benchmarks.t35_projective import (
     _flint_append_discriminant, affine_roots_from_pairs, batch_invert_units,
     cross_resultant_mod_flint, discriminant_mod_flint, factor_berggren_adaptive,
     factor_berggren_walk,
-    factor_from_batch, factor_iid_projective,
+    factor_from_batch, factor_iid_projective, factor_iid_projective_adaptive,
     multipoint_eval, poly_mul, product_tree, rem_monic, target_only_batch_size,
 )
 from benchmarks.t35_mixing_diagnostics import stationary_lag_return
