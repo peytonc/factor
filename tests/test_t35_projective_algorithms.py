@@ -362,6 +362,52 @@ def test_t35_parameterized_api_respects_sample_cap_and_reproducibility() -> None
     assert first_stats["batch_checks"] > 0
 
 
+@pytest.mark.parametrize(
+    "sampler",
+    (
+        "iid_projective",
+        "iid_affine",
+        "berggren_root",
+        "berggren_stationary",
+    ),
+)
+def test_parameterized_t35_dispatches_each_sampler(sampler: str) -> None:
+    from benchmarks import T35Parameters, factorize_t35
+
+    n = 1009 * 1013
+    stats: dict[str, int] = {}
+    params = T35Parameters(
+        sampler=sampler,
+        initial_batch=2,
+        batch_growth=1.5,
+        max_samples=8,
+        backend="python",
+        seed=20261227,
+    )
+    answer = factorize_t35(n, params, stats)
+    assert answer is None or (1 < answer < n and n % answer == 0)
+
+    if sampler.startswith("berggren_"):
+        assert stats.get("walk_observations", 0) <= 8
+        assert stats.get("walk_steps", 0) == (
+            stats.get("berggren_A_steps", 0)
+            + stats.get("berggren_B_steps", 0)
+            + stats.get("berggren_C_steps", 0)
+        )
+        if stats.get("walk_steps", 0):
+            assert "berggren_path_digest" in stats
+            assert stats["berggren_longest_generator_run"] >= 1
+    else:
+        assert stats.get("iid_samples", 0) <= 8
+        assert stats.get("batch_checks", 0) > 0
+
+
+def test_t35_public_api_defaults_to_standard_library_backend() -> None:
+    from benchmarks import T35Parameters
+
+    assert T35Parameters().backend == "python"
+
+
 def test_t35_parameters_validate_search_grid_values() -> None:
     from benchmarks.t35_api import T35Parameters
 
