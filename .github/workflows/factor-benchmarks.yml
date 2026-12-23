@@ -32,9 +32,22 @@ jobs:
           --seed 20261223
           --backends flint
           --csv /tmp/t35-medium-benchmarks.csv
+      - name: Profile FLINT stages and compare persistent trees
+        run: >-
+          python benchmarks/profile_t35_flint.py
+          --scenarios 20x20,20x28,24x24,24x32
+          --trials 3
+          --seed 20261224
+          --csv /tmp/t35-flint-profile.csv
       - name: Preserve raw benchmark data
         uses: actions/upload-artifact@v4
         with:
           name: t35-medium-benchmark-results
           path: /tmp/t35-medium-benchmarks.csv
+          if-no-files-found: error
+      - name: Preserve FLINT profile data
+        uses: actions/upload-artifact@v4
+        with:
+          name: t35-flint-stage-profile
+          path: /tmp/t35-flint-profile.csv
           if-no-files-found: error
