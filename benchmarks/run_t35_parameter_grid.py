@@ -181,7 +181,7 @@ RESULT_FIELDS = [
     "p_bits", "q_bits", "small_factor_bits", "large_factor_bits",
     "factor_bit_gap", "factor_log2_ratio", "config_id", "sampler",
     "initial_batch", "batch_growth", "max_sample_multiplier",
-    "max_samples", "backend", "algorithm_seed", "success",
+    "max_samples_override", "max_samples", "backend", "algorithm_seed", "success",
     "returned_factor_bits", "seconds", "diagnostic_replay_seconds",
     "rho_success", "rho_seconds", "seconds_over_rho",
     "sample_count", "batch_checks", "batch_size_count",
