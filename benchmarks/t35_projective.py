@@ -177,30 +177,21 @@ def _flint_product_tree(roots: Sequence[int], n: int):
 
 
 def _flint_multipoint_eval(poly, levels, n: int) -> list[int]:
-    """Evaluate a polynomial through FLINT monic remainder trees over Z/nZ."""
-    values = [0] * len(levels[0])
+    """Evaluate at product-tree roots using FLINT's native multipoint engine.
 
-    def remainder(dividend, divisor):
-        if dividend.degree() < divisor.degree():
-            return dividend
-        # The product-tree divisors are monic. Division by a monic polynomial
-        # is valid over a composite coefficient ring and needs no inversion.
-        return divmod(dividend, divisor)[1]
-
-    def descend(rem, level: int, index: int) -> None:
-        if level == 0:
-            values[index] = int(rem.constant_coefficient()) % n
-            return
-        children = levels[level - 1]
-        left = 2 * index
-        descend(remainder(rem, children[left]), level - 1, left)
-        right = left + 1
-        if right < len(children):
-            descend(remainder(rem, children[right]), level - 1, right)
-
-    root_poly = levels[-1][0]
-    descend(remainder(poly, root_poly), len(levels) - 1, 0)
-    return values
+    The product tree remains the source of the exact evaluation points and
+    remains available to the independent monic-remainder-tree reference.
+    FLINT's native evaluator is used here only after regression tests establish
+    exact agreement over composite rings, including nonunit points. No
+    coefficient-ring inversion is performed by this wrapper.
+    """
+    points = [
+        int(-node[0]) % n for node in levels[0]
+    ]
+    return [
+        int(value) % n
+        for value in poly.multipoint_evaluate(points)
+    ]
 
 
 def _flint_discriminant_data_from_tree(levels, n: int) -> tuple[int, list[int]]:
