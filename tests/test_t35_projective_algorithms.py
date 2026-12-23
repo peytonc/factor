@@ -11,7 +11,8 @@ from benchmarks.t35_projective import (
     brent_pollard_rho, cross_resultant_mod, discriminant_mod,
     _flint_append_discriminant, _flint_scan_local_factors,
     affine_roots_from_pairs, batch_invert_units,
-    cross_resultant_mod_flint, discriminant_mod_flint, factor_berggren_adaptive,
+    cross_resultant_mod_flint, discriminant_mod_flint, _resolve_block_flint,
+    _resolve_cross_flint, factor_berggren_adaptive,
     factor_berggren_walk,
     factor_from_batch, factor_iid_affine_adaptive, factor_iid_projective,
     factor_iid_projective_adaptive,
@@ -382,3 +383,37 @@ def test_adaptive_affine_iid_uses_incremental_discriminants() -> None:
     assert 0 < stats["iid_samples"] <= 256
     assert stats["batch_checks"] > 0
     assert stats.get("incremental_discriminant_batches", 0) > 0
+
+
+def test_tree_guided_gcd_n_isolation_reuses_product_trees() -> None:
+    pytest.importorskip("flint")
+    n = 35
+    # CRT coordinates are (2,2), (3,3), (2,3), (3,2) in F_5 x F_7.
+    # Every point has both a p-collision and a q-collision, so every full
+    # derivative product has GCD N even though selective pairs exist.
+    roots = [2, 3, 17, 23]
+    delta, unique = discriminant_mod_flint(roots, n)
+    assert unique == roots
+    assert gcd(delta, n) == n
+    for root in roots:
+        derivative = 1
+        for other in roots:
+            if other != root:
+                derivative = derivative * (root - other) % n
+        assert gcd(derivative, n) == n
+
+    stats: dict[str, int] = {}
+    factor = _resolve_block_flint(roots, n, stats)
+    assert factor in (5, 7)
+    assert stats["batch_recovery_discriminants"] == 1
+    assert stats["batch_recovery_tree_evaluations"] > 0
+    assert stats["batch_recovery_factor_hits"] > 0
+
+    # The same crossed collision pattern in one left point and a right block
+    # forces GCD N at the block level. Descending the retained right tree
+    # isolates a proper pairwise difference without recursive tree rebuilds.
+    cross_stats: dict[str, int] = {}
+    cross_factor = _resolve_cross_flint([2], [3, 17, 23], n, cross_stats)
+    assert cross_factor in (5, 7)
+    assert cross_stats["batch_recovery_tree_evaluations"] > 0
+    assert cross_stats["batch_recovery_factor_hits"] > 0
