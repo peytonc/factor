@@ -19,7 +19,8 @@ from random import Random
 
 from t35_projective import (
     brent_pollard_rho, ceil_fourth_root, factor_berggren_adaptive,
-    factor_berggren_walk, factor_iid_projective, target_only_batch_size,
+    factor_berggren_walk, factor_iid_affine, factor_iid_projective,
+    target_only_batch_size,
 )
 
 
@@ -174,15 +175,30 @@ def main() -> None:
             # Same N and per-method deterministic seed; hidden factors are
             # retained exclusively by this outer harness for verification.
             for backend_index, backend in enumerate(backends):
-                iid_seed = seed + 101 + backend_index * 1000
+                iid_affine_seed = seed + 101 + backend_index * 1000
                 algorithms.append((
-                    f"iid_projective_{backend}",
-                    lambda backend=backend, iid_seed=iid_seed: (
-                        factor_iid_projective(n, Random(iid_seed),
-                                              backend=backend),
+                    f"iid_affine_{backend}",
+                    lambda backend=backend, iid_affine_seed=iid_affine_seed: (
+                        factor_iid_affine(n, Random(iid_affine_seed),
+                                          backend=backend),
                         {"sample_count": target_count},
                     ),
                 ))
+
+                iid_projective_seed = seed + 102 + backend_index * 1000
+                def iid_projective(backend=backend,
+                                   iid_projective_seed=iid_projective_seed):
+                    stats: dict[str, int] = {}
+                    answer = factor_iid_projective(
+                        n, Random(iid_projective_seed), backend=backend,
+                        stats=stats,
+                    )
+                    return answer, {
+                        "sample_count": stats.get("iid_samples", 0),
+                        "converted_observations": stats.get("projective_samples", 0),
+                        **stats,
+                    }
+                algorithms.append((f"iid_projective_{backend}", iid_projective))
 
                 for stationary in (False, True):
                     mode = "stationary" if stationary else "root"
@@ -195,7 +211,9 @@ def main() -> None:
                             stats=stats, backend=backend,
                         )
                         return answer, {
-                            "sample_count": stats.get("projective_samples", target_count),
+                            "sample_count": stats.get("walk_observations", target_count),
+                            "converted_observations":
+                                stats.get("projective_samples", 0),
                             **stats,
                         }
                     algorithms.append((
@@ -242,7 +260,8 @@ def main() -> None:
                        "success": int(success), "seconds": f"{seconds:.9f}",
                        "peak_kib": f"{peak_kib:.3f}", **extra}
                 if name != "brent_pollard_rho":
-                    m = int(extra["sample_count"])
+                    m = int(extra.get("converted_observations",
+                                      extra["sample_count"]))
                     pm, coeffs, rems = product_tree_operation_estimates(m)
                     row.update({"product_tree_multiplications": pm,
                                 "estimated_coefficient_products": coeffs,
