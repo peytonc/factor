@@ -238,32 +238,50 @@ def _flint_cross_resultant_data(
     return result, values
 
 
-def _flint_append_discriminant(polynomial, discriminant: int,
-                               roots: Sequence[int], n: int):
-    """Append new distinct roots using Disc(PQ)=Disc(P)Disc(Q)Res(P,Q)^2.
+def _flint_append_discriminant(
+    polynomial, discriminant: int, roots: Sequence[int], n: int,
+    stats: Optional[dict[str, int]] = None,
+) -> tuple[object, int, Optional[int]]:
+    """Append distinct roots and scan per-root collision certificates.
 
-    The cross-resultant is evaluated at the new roots through a monic
-    remainder tree, avoiding FLINT's native resultant routine, which rejects
-    composite coefficient moduli.
+    Uses Disc(PQ)=Disc(P)Disc(Q)Res(P,Q)^2. Alongside the aggregate
+    discriminant, inspect each new root's internal derivative product and
+    cross-product against the old polynomial. A proper GCD immediately
+    exposes a factor; an aggregate GCD of N remains ambiguous and is handled
+    by the exact T35 subdivision fallback.
     """
     xs = sorted({int(root) % n for root in roots})
     if not xs:
-        return polynomial, discriminant
+        return polynomial, discriminant, None
     levels = _flint_product_tree(xs, n)
     batch_polynomial = levels[-1][0]
-    batch_discriminant = _flint_discriminant_from_tree(levels, n)
+    batch_discriminant, batch_derivatives = (
+        _flint_discriminant_data_from_tree(levels, n)
+    )
+    factor: Optional[int] = None
+
+    for value in batch_derivatives:
+        local_gcd = gcd(value, n)
+        _bump(stats, "incremental_batch_derivative_gcds")
+        if factor is None and 1 < local_gcd < n:
+            factor = local_gcd
+
     if polynomial is None:
-        return batch_polynomial, batch_discriminant
+        return batch_polynomial, batch_discriminant, factor
 
     cross_values = _flint_multipoint_eval(polynomial, levels, n)
     cross_resultant = 1
     for value in cross_values:
         cross_resultant = cross_resultant * value % n
+        local_gcd = gcd(value, n)
+        _bump(stats, "incremental_cross_point_gcds")
+        if factor is None and 1 < local_gcd < n:
+            factor = local_gcd
 
     updated_discriminant = (
         discriminant * batch_discriminant * cross_resultant * cross_resultant
     ) % n
-    return polynomial * batch_polynomial, updated_discriminant
+    return polynomial * batch_polynomial, updated_discriminant, factor
 
 
 def discriminant_mod_flint(roots: Sequence[int], n: int) -> tuple[int, list[int]]:
@@ -482,13 +500,16 @@ def factor_iid_projective_adaptive(
         if backend == "flint":
             if fresh_roots:
                 had_previous = cumulative_polynomial is not None
-                cumulative_polynomial, cumulative_discriminant = (
+                cumulative_polynomial, cumulative_discriminant, local_factor = (
                     _flint_append_discriminant(
                         cumulative_polynomial, cumulative_discriminant,
-                        fresh_roots, n,
+                        fresh_roots, n, stats,
                     )
                 )
                 _bump(stats, "incremental_discriminant_batches")
+                if local_factor is not None:
+                    _bump(stats, "incremental_factor_hits")
+                    return local_factor
                 if had_previous:
                     _bump(stats, "incremental_cross_resultants")
                 g = gcd(cumulative_discriminant, n)
@@ -745,13 +766,16 @@ def factor_berggren_adaptive(
             seen_roots.update(fresh_roots)
             all_roots.extend(fresh_roots)
             if fresh_roots:
-                cumulative_polynomial, cumulative_discriminant = (
+                cumulative_polynomial, cumulative_discriminant, local_factor = (
                     _flint_append_discriminant(
                         cumulative_polynomial, cumulative_discriminant,
-                        fresh_roots, n,
+                        fresh_roots, n, stats,
                     )
                 )
                 _bump(stats, "incremental_discriminant_batches")
+                if local_factor is not None:
+                    _bump(stats, "incremental_factor_hits")
+                    return local_factor
                 _bump(stats, "incremental_cross_resultants",
                       1 if cumulative_polynomial.degree() >= 2 and len(all_roots) > len(fresh_roots) else 0)
                 g = gcd(cumulative_discriminant, n)
