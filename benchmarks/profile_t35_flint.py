@@ -234,8 +234,15 @@ def _run_worker(
     if trace_python:
         command.append("--trace-python")
     completed = subprocess.run(
-        command, check=True, capture_output=True, text=True
+        command, check=False, capture_output=True, text=True
     )
+    if completed.returncode != 0:
+        raise RuntimeError(
+            "profiling worker failed "
+            f"(exit={completed.returncode})\n"
+            f"command={command!r}\n"
+            f"stdout={completed.stdout}\nstderr={completed.stderr}"
+        )
     return json.loads(completed.stdout.strip().splitlines()[-1])
 
 
@@ -245,7 +252,7 @@ def main() -> None:
     parser.add_argument("--trials", type=int, default=3)
     parser.add_argument("--seed", type=int, default=20261224)
     parser.add_argument("--adaptive-sample-multiplier", type=int, default=8)
-    parser.add_argument("--csv", type=Path, required=True)
+    parser.add_argument("--csv", type=Path)
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--implementation", choices=("reference", "persistent"))
     parser.add_argument("--n", type=int)
@@ -264,6 +271,8 @@ def main() -> None:
         print(json.dumps(result, sort_keys=True))
         return
 
+    if args.csv is None:
+        parser.error("--csv is required outside worker mode")
     if args.trials < 1 or args.adaptive_sample_multiplier < 1:
         parser.error("--trials and --adaptive-sample-multiplier must be positive")
 
