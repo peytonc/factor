@@ -22,8 +22,14 @@ import math
 import multiprocessing
 import os
 import platform
+import subprocess
 import sys
 import time
+
+try:
+    import resource
+except ImportError:  # pragma: no cover - resource is unavailable on Windows
+    resource = None
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from random import Random
@@ -224,15 +230,37 @@ def bounded_test_sample_budget(
     return requested, effective, effective < requested
 
 
+def process_peak_rss_kib() -> Optional[int]:
+    """Return process lifetime peak RSS in KiB, including native allocations."""
+    if resource is None:
+        return None
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return int(peak if sys.platform != "darwin" else peak / 1024)
+
+
+def git_revision() -> str:
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            check=True, capture_output=True, text=True, timeout=2,
+        )
+        return completed.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return os.environ.get("GIT_COMMIT", "unknown")
+
+
+def python_flint_version() -> str:
+    try:
+        import flint
+        return str(getattr(flint, "__version__", "unknown"))
+    except ImportError:
+        return "not-installed"
+
+
 def _run_t35_worker(
     n: int, config: dict[str, Any], algorithm_seed: int,
-    diagnostic_replay: bool,
 ) -> dict[str, Any]:
-    """Run one independent T35 configuration in a worker process.
-
-    The worker receives N but never receives either hidden prime factor and
-    never writes to shared files. All CSV writes remain in the parent process.
-    """
+    """Run a target-only T35 trial and count operations during its timed pass."""
     params = T35Parameters(
         sampler=config["sampler"],
         initial_batch=config["initial_batch"],
@@ -242,28 +270,30 @@ def _run_t35_worker(
         backend=config["backend"],
         seed=algorithm_seed,
     )
-    started = time.perf_counter_ns()
-    answer = factorize_t35(n, params)
-    elapsed = (time.perf_counter_ns() - started) / 1e9
-
     stats: dict[str, int] = {}
-    diagnostic_seconds: Optional[float] = None
-    if diagnostic_replay:
-        diagnostic_started = time.perf_counter_ns()
-        diagnostic_answer = factorize_t35(n, params, stats)
-        diagnostic_seconds = (
-            time.perf_counter_ns() - diagnostic_started
-        ) / 1e9
-        if not same_factorization(answer, diagnostic_answer, n):
-            raise RuntimeError(
-                "timed and diagnostic replays disagreed in worker "
-                f"PID {os.getpid()}"
-            )
+    started = time.perf_counter_ns()
+    answer = factorize_t35(n, params, stats)
+    elapsed = (time.perf_counter_ns() - started) / 1e9
     return {
         "answer": answer,
         "seconds": elapsed,
-        "diagnostic_replay_seconds": diagnostic_seconds,
         "stats": stats,
+        "worker_peak_rss_kib": process_peak_rss_kib(),
+        "worker_pid": os.getpid(),
+    }
+
+
+def _run_rho_worker(n: int, seed: int) -> dict[str, Any]:
+    """Run a target-only rho baseline in a separately measured process."""
+    stats: dict[str, int] = {}
+    started = time.perf_counter_ns()
+    answer = brent_pollard_rho(n, Random(seed), stats=stats)
+    elapsed = (time.perf_counter_ns() - started) / 1e9
+    return {
+        "answer": answer,
+        "seconds": elapsed,
+        "stats": stats,
+        "worker_peak_rss_kib": process_peak_rss_kib(),
         "worker_pid": os.getpid(),
     }
 
@@ -344,9 +374,9 @@ def read_csv_rows(path: Path) -> list[dict[str, str]]:
 RUN_FIELDS = [
     "input_mode", "case_index", "factor_bits_min", "factor_bits_max",
     "random_pair_cycle", "random_pair_position", "run_seed",
-    "prime_rounds", "prime_generation", "worker_count",
-    "available_cpus", "available_memory_gib",
-    "worker_memory_gib", "memory_reserve_gib",
+    "prime_rounds", "prime_generation", "git_revision",
+    "python_flint_version", "worker_count", "available_cpus",
+    "available_memory_gib", "worker_memory_gib", "memory_reserve_gib",
     "memory_sample_cap", "worker_max_tasks", "execution_mode",
 ]
 
@@ -358,7 +388,7 @@ BASELINE_FIELDS = RUN_FIELDS + [
     "rho_iterations", "rho_function_evaluations",
     "rho_modular_multiplications", "rho_gcd_calls", "rho_batches",
     "rho_batch_gcds", "rho_fallback_steps", "rho_fallback_gcds",
-    "python_version", "platform", "baseline_pid",
+    "rho_peak_rss_kib", "python_version", "platform", "baseline_pid",
 ]
 
 RESULT_FIELDS = RUN_FIELDS + [
@@ -368,8 +398,8 @@ RESULT_FIELDS = RUN_FIELDS + [
     "initial_batch", "batch_growth", "max_sample_multiplier",
     "max_samples_override", "sample_budget_target", "max_samples",
     "sample_budget_capped", "backend", "algorithm_seed", "success",
-    "returned_factor_bits", "seconds", "diagnostic_replay_seconds",
-    "rho_success", "rho_seconds", "seconds_over_rho",
+    "returned_factor_bits", "seconds", "worker_peak_rss_kib",
+    "rho_success", "rho_seconds", "rho_peak_rss_kib", "seconds_over_rho",
     "sample_count", "batch_checks", "batch_size_count",
     "batch_size_min", "batch_size_mean", "batch_size_max",
     "unique_observations", "duplicate_observations",
@@ -389,6 +419,7 @@ SUMMARY_FIELDS = [
     "backend", "trials", "successes", "capped_trials",
     "median_sample_budget_target",
     "success_rate", "median_seconds", "p90_seconds",
+    "median_peak_rss_kib", "median_rho_peak_rss_kib",
     "median_seconds_over_rho", "median_rho_seconds",
     "median_samples", "median_batch_checks",
     "median_unique_observations", "median_duplicate_observations",
@@ -499,6 +530,14 @@ def summarize_results(results_path: Path, summary_path: Path) -> None:
                 "success_rate": sum(int(row["success"]) for row in group) / len(group),
                 "median_seconds": median(seconds) if seconds else "",
                 "p90_seconds": quantile(seconds, 0.90) if seconds else "",
+                "median_peak_rss_kib": (
+                    median(nums("worker_peak_rss_kib"))
+                    if nums("worker_peak_rss_kib") else ""
+                ),
+                "median_rho_peak_rss_kib": (
+                    median(nums("rho_peak_rss_kib"))
+                    if nums("rho_peak_rss_kib") else ""
+                ),
                 "median_seconds_over_rho": median(rho_ratios) if rho_ratios else "",
                 "median_rho_seconds": median(nums("rho_seconds")) if nums("rho_seconds") else "",
                 "median_samples": median(nums("sample_count")) if nums("sample_count") else "",
@@ -573,11 +612,6 @@ def main() -> int:
                         default=Path("benchmarks/t35_rho_baselines.csv"))
     parser.add_argument("--summary-csv", type=Path,
                         default=Path("benchmarks/t35_parameter_summary.csv"))
-    parser.add_argument("--diagnostic-replay", action="store_true", default=True,
-                        help="replay T35 deterministically to collect operation and path counters")
-    parser.add_argument("--no-diagnostic-replay", action="store_false",
-                        dest="diagnostic_replay",
-                        help="skip the diagnostic replay to maximize throughput")
     parser.add_argument("--shuffle-configs", action="store_true",
                         help="deterministically shuffle parameter order for each input")
     parser.add_argument("--max-runtime-hours", type=float, default=None,
@@ -764,6 +798,8 @@ def main() -> int:
     result_mode = "a" if args.resume and args.csv.exists() else "w"
     baseline_mode = "a" if args.resume and args.baseline_csv.exists() else "w"
     started_all = time.perf_counter()
+    source_revision = git_revision()
+    flint_version = python_flint_version()
     deadline = (
         None if args.max_runtime_hours is None
         else started_all + args.max_runtime_hours * 3600
@@ -850,7 +886,6 @@ def main() -> int:
             answer = outcome["answer"]
             stats = outcome["stats"]
             t35_seconds = outcome["seconds"]
-            diagnostic_seconds = outcome["diagnostic_replay_seconds"]
             success = factor_is_valid(answer, n, hidden_p, hidden_q)
             sample_count = stats.get(
                 "iid_samples", stats.get("walk_observations", 0)
@@ -896,12 +931,10 @@ def main() -> int:
                     answer.bit_length() if success and answer is not None else ""
                 ),
                 "seconds": f"{t35_seconds:.9f}",
-                "diagnostic_replay_seconds": (
-                    f"{diagnostic_seconds:.9f}"
-                    if diagnostic_seconds is not None else ""
-                ),
+                "worker_peak_rss_kib": outcome["worker_peak_rss_kib"] or "",
                 "rho_success": baseline["rho_success"],
                 "rho_seconds": baseline["rho_seconds"],
+                "rho_peak_rss_kib": baseline.get("rho_peak_rss_kib", ""),
                 "seconds_over_rho": (
                     f"{t35_seconds / rho_seconds:.8f}" if rho_seconds else ""
                 ),
@@ -1016,6 +1049,8 @@ def main() -> int:
                         "run_seed": args.seed,
                         "prime_rounds": args.prime_rounds,
                         "prime_generation": "odd_candidate_rejection_miller_rabin",
+                        "git_revision": source_revision,
+                        "python_flint_version": flint_version,
                         "worker_count": workers,
                         "available_cpus": available_cpus,
                         "available_memory_gib": available_memory_gib,
@@ -1029,15 +1064,13 @@ def main() -> int:
                     # Brent rho is measured once per N by the parent process.
                     # It is never duplicated across configurations.
                     if case_id not in baseline_by_case:
-                        rho_stats: dict[str, int] = {}
                         rho_seed = case_seed + 0x9E3779B97F4A7C15
-                        rho_started = time.perf_counter_ns()
-                        rho_answer = brent_pollard_rho(
-                            n, Random(rho_seed), stats=rho_stats
-                        )
-                        rho_seconds = (
-                            time.perf_counter_ns() - rho_started
-                        ) / 1e9
+                        rho_outcome = executor.submit(
+                            _run_rho_worker, n, rho_seed
+                        ).result()
+                        rho_answer = rho_outcome["answer"]
+                        rho_stats = rho_outcome["stats"]
+                        rho_seconds = rho_outcome["seconds"]
                         rho_success = factor_is_valid(
                             rho_answer, n, hidden_p, hidden_q
                         )
@@ -1057,12 +1090,15 @@ def main() -> int:
                             "factor_log2_ratio": f"{factor_log2_ratio:.8f}",
                             "rho_success": int(rho_success),
                             "rho_seconds": f"{rho_seconds:.9f}",
+                            "rho_peak_rss_kib": (
+                                rho_outcome["worker_peak_rss_kib"] or ""
+                            ),
                             "rho_factor_bits": (
                                 rho_answer.bit_length() if rho_success else ""
                             ),
                             "python_version": platform.python_version(),
                             "platform": platform.platform(),
-                            "baseline_pid": os.getpid(),
+                            "baseline_pid": rho_outcome["worker_pid"],
                         }
                         for key in (
                             "rho_restarts", "rho_iterations",
@@ -1106,7 +1142,6 @@ def main() -> int:
                     futures = {
                         executor.submit(
                             _run_t35_worker, n, config, algorithm_seed,
-                            args.diagnostic_replay,
                         ): config
                         for config in pending
                     }

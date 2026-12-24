@@ -229,6 +229,50 @@ def test_t35_accepts_modularly_primitive_nonprimitive_integer_lifts() -> None:
 
 
 
+def test_flint_adaptive_append_avoids_retaining_product_tree(monkeypatch) -> None:
+    pytest.importorskip("flint")
+    from benchmarks import t35_projective as engine
+
+    n = 1009 * 1013
+    old_roots = [3, 11, 29, 47]
+    new_roots = [5, 19, 31, 53, 71]
+    old_polynomial = engine._flint_product_polynomial(old_roots, n)
+    expected_levels = engine._flint_product_tree(new_roots, n)
+    expected_polynomial = expected_levels[-1][0]
+    expected_discriminant, expected_derivatives = (
+        engine._flint_discriminant_data_from_tree(expected_levels, n)
+    )
+    expected_cross = engine._flint_multipoint_eval(
+        old_polynomial, expected_levels, n
+    )
+    expected_resultant = 1
+    for value in expected_cross:
+        expected_resultant = expected_resultant * value % n
+
+    def unexpected_tree(*_args, **_kwargs):
+        raise AssertionError("routine append must not retain a product tree")
+
+    monkeypatch.setattr(engine, "_flint_product_tree", unexpected_tree)
+    batch_polynomial, discriminant, derivatives, cross_values, resultant = (
+        engine._flint_prepare_discriminant_append(
+            old_polynomial, new_roots, n, retain_recovery_values=False
+        )
+    )
+    assert batch_polynomial == expected_polynomial
+    assert discriminant == expected_discriminant
+    assert derivatives == []
+    assert cross_values == []
+    assert resultant == expected_resultant
+
+    recovered_derivatives, recovered_cross = (
+        engine._flint_append_recovery_values(
+            batch_polynomial, old_polynomial, new_roots, n
+        )
+    )
+    assert recovered_derivatives == expected_derivatives
+    assert recovered_cross == expected_cross
+
+
 def test_incremental_flint_discriminant_matches_full_recomputation() -> None:
     pytest.importorskip("flint")
     cases = (
