@@ -1202,7 +1202,7 @@ def factor_berggren_adaptive(
         else:
             fresh_roots = [root for root in roots if root not in seen_roots]
             seen_roots.update(fresh_roots)
-                _bump(stats, "batch_reprocessed_observations", len(seen_roots))
+            _bump(stats, "batch_reprocessed_observations", len(seen_roots))
             factor = factor_from_batch(
                 seen_roots, n, backend="python", stats=stats
             )
