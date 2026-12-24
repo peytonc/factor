@@ -1146,7 +1146,7 @@ def factor_berggren_adaptive(
             fresh_roots = [root for root in roots if root not in seen_roots]
             _record_unique_observations(stats, len(roots), len(fresh_roots))
             seen_roots.update(fresh_roots)
-                if fresh_roots:
+            if fresh_roots:
                 had_previous = cumulative_polynomial is not None
                 (batch_polynomial, batch_discriminant, batch_derivatives,
                  cross_values, cross_resultant) = (
